@@ -2,14 +2,16 @@ import { useState } from "react";
 import { FileText, Plus } from "lucide-react";
 import { Button } from "../components/Button";
 import { ContentList, useWide } from "../components/ContentList";
+import { usePanelPane } from "../lib/place";
 import { NewContent } from "../components/NewContent";
 
 // Home. On a phone it is the list of contents; on a wide screen the list is the column on the left (layout.tsx), so
-// this is the right side before a content is picked.
+// this is the right side before a content is picked. Outside its own screen there is no list column: it is the list.
 export default function Home() {
   const wide = useWide();
+  const where = usePanelPane();
   const [creating, setCreating] = useState(false);
-  if (!wide) return <ContentList className="h-full" />;
+  if (!wide || where) return <ContentList className="h-full" />;
   return (
     <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
       <FileText className="size-6 text-muted-foreground" />

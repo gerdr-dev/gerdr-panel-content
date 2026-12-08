@@ -1,13 +1,17 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { FileText, FolderOpen, PenLine, UserRound } from "lucide-react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import clsx from "clsx";
 import { onShowSession, PhoneBar, usePhoneMenu } from "@gerdr/core";
 import { project, run, showSession } from "./lib/gerdr";
 import type { Content } from "./lib/data";
-import { ContentList, useWide } from "./components/ContentList";
+import { ContentList } from "./components/ContentList";
+import { BoxWideProvider, useBoxWide, usePanelPane, useWide } from "./lib/place";
 
 // The menu on the left and the page on the right (内容 adds the list of contents between them); below md the menu is a row of tabs above the page.
+// Drawn outside its own screen (a composed panel's block, a split: usePanelPane) there is no menu and no list
+// column, and wide means the page's own box is: a block is a list's width, so it is the list alone, and what is picked
+// there opens in a pane on the right, the content without the list again beside it.
 const MENU = [
   { to: "/", label: "内容", icon: FileText, end: true },
   { to: "/library", label: "资料库", icon: FolderOpen, end: true },
@@ -16,6 +20,19 @@ const MENU = [
 ];
 
 export default function Layout() {
+  const where = usePanelPane();
+  const box = useRef<HTMLDivElement>(null);
+  const boxWide = useBoxWide(box, !!where);
+  return (
+    <BoxWideProvider value={where ? (boxWide ?? false) : null}>
+      <div ref={box} className="h-full">
+        <Frame own={!where} />
+      </div>
+    </BoxWideProvider>
+  );
+}
+
+function Frame({ own }: { own: boolean }) {
   const nav = useNavigate();
   // A content's conversation brought up from elsewhere (a notification, the inbox): open that content, its chat beside
   useEffect(
@@ -36,7 +53,7 @@ export default function Layout() {
   const wide = useWide();
   return (
     <div className="flex h-full">
-      <nav className="hidden w-48 shrink-0 flex-col gap-0.5 border-r bg-sidebar px-2 py-3 md:flex">
+      <nav className={clsx("hidden w-48 shrink-0 flex-col gap-0.5 border-r bg-sidebar px-2 py-3", own && "md:flex")}>
         <div className="px-2 pb-2 text-[11px] font-medium text-muted-foreground">内容</div>
         {MENU.map((it) => (
           <NavLink
@@ -52,7 +69,7 @@ export default function Layout() {
       </nav>
       {/* Wide screens: every content in a column, the open one on the right. Here rather than in the pages so it stays
           mounted while moving between contents (filter, search and scroll kept); on a phone the home page is the list */}
-      {wide && inContents && <ContentList selected={path.startsWith("/c/") ? decodeURIComponent(path.slice(3)) : undefined} className="w-72 shrink-0 border-r" />}
+      {own && wide && inContents && <ContentList selected={path.startsWith("/c/") ? decodeURIComponent(path.slice(3)) : undefined} className="w-72 shrink-0 border-r" />}
       <main className="flex min-w-0 flex-1 flex-col">
         {/* On a phone the pages ride in Gerdr's top bar, right of ☰ (PhoneBar), instead of a strip of their own.
             A content's own page puts its header there instead: it has its back arrow, the drawer has these pages */}

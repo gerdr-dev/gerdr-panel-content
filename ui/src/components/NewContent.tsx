@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { Sparkles, PenLine } from "lucide-react";
 import { toast } from "@gerdr/core";
-import { useNavigate } from "react-router";
 import { run } from "../lib/gerdr";
 import type { Content } from "../lib/data";
 import { Button } from "./Button";
 import { Dialog, inputCls } from "./Dialog";
+import { useOpenContent } from "../lib/place";
 
 /**
  * 新建内容: what's written becomes its 稿子.md (the first line its name). 自己写 opens it; 让 AI 做 hands it to a worker
@@ -14,13 +14,13 @@ import { Dialog, inputCls } from "./Dialog";
 export function NewContent({ onClose }: { onClose: () => void }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState<"self" | "ai">();
-  const nav = useNavigate();
+  const openContent = useOpenContent();
   const go = async (ai: boolean) => {
     setBusy(ai ? "ai" : "self");
     try {
       const c = await run<Content>("contents.create", { text, ai });
       onClose();
-      nav(`/c/${c.id}`);
+      openContent(c.id);
     } catch (e: any) {
       toast.error(e.message);
       setBusy(undefined);

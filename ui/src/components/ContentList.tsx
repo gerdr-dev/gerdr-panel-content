@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { Plus, Search, Sparkles } from "lucide-react";
 import clsx from "clsx";
@@ -6,19 +6,23 @@ import { useSessions } from "@gerdr/core";
 import { Button } from "./Button";
 import { NewContent } from "./NewContent";
 import { ago, STATUS_LABEL, STATUS_TONE, useRun, type Content, type Status } from "../lib/data";
+import { useOpenContent } from "../lib/place";
+
+export { useWide } from "../lib/place";
 
 const TABS: (Status | "all")[] = ["all", "draft", "ready", "published"];
 
 /**
  * Every content, filtered by status and searched by name; a row opens it. On a wide screen this is the column left of
  * the open content (layout.tsx keeps it mounted across contents, so the filter and scroll stay); on a phone it is the
- * whole home page.
+ * whole home page. In a block of a composed panel's sidebar it is all there is, and a row opens on the right.
  */
 export function ContentList({ selected, className }: { selected?: string; className?: string }) {
   const { data, error } = useRun<Content[]>("contents.list");
   const [tab, setTab] = useState<Status | "all">("all");
   const [q, setQ] = useState("");
   const [creating, setCreating] = useState(false);
+  const openContent = useOpenContent();
   // Which contents have AI working on them right now
   const running = useSessions((s) => !!s.tags?.content && (s.status === "running" || s.status === "waiting"));
   const busy = useMemo(() => new Map(running.map((s) => [s.tags!.content, s.status])), [running]);
@@ -69,6 +73,11 @@ export function ContentList({ selected, className }: { selected?: string; classN
           <Link
             key={c.id}
             to={`/c/${c.id}`}
+            onClick={(e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+              e.preventDefault();
+              openContent(c.id);
+            }}
             className={clsx("block rounded-lg px-2.5 py-2 hover:bg-accent/60", selected === c.id && "bg-accent hover:bg-accent")}
           >
             <div className="flex items-start gap-2">
@@ -97,17 +106,4 @@ export function ContentList({ selected, className }: { selected?: string; classN
       {creating && <NewContent onClose={() => setCreating(false)} />}
     </div>
   );
-}
-
-/** md and up: where the list sits beside the open content instead of being a page of its own. */
-export function useWide() {
-  const q = "(min-width: 768px)";
-  const [wide, setWide] = useState(() => window.matchMedia(q).matches);
-  useEffect(() => {
-    const m = window.matchMedia(q);
-    const on = () => setWide(m.matches);
-    m.addEventListener("change", on);
-    return () => m.removeEventListener("change", on);
-  }, []);
-  return wide;
 }
