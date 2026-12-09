@@ -75,7 +75,9 @@ export default function ContentPage() {
     ["posts", `发布记录${c.posts?.length ? ` ${c.posts.length}` : ""}`, ""],
   ];
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    // A named container: the page sits in a pane or a block often narrower than the window, so the header fits itself
+    // to the page's width (md: is the window's)
+    <div className="@container/page flex h-full min-h-0 flex-col">
       {/* On a phone this rides in Gerdr's top bar right of ☰ (PhoneBar; that bar is up exactly below md), so the copy
           below keeps the screen. There it holds only ← title ⋯, the title on up to two lines; the status and 交给 AI
           go to the tab row, folder-in-Finder (the computer's, not the phone's) goes */}
@@ -84,8 +86,10 @@ export default function ContentPage() {
           <Link to="/" className="rounded-md p-1 text-muted-foreground hover:bg-accent md:hidden" aria-label="返回">
             <ArrowLeft className="size-4" />
           </Link>
+          <span className="shrink-0 text-[13px] text-muted-foreground tabular-nums max-md:hidden">{c.id}</span>
           <Title c={c} edit={rename} setEdit={setRename} />
-          <div className="flex shrink-0 gap-0.5 rounded-lg bg-muted p-0.5 max-md:hidden">
+          {/* Narrow: the three statuses fold into one menu, so the title keeps room */}
+          <div className="flex shrink-0 gap-0.5 rounded-lg bg-muted p-0.5 max-md:hidden @max-xl/page:hidden">
             {(Object.keys(STATUS_LABEL) as Status[]).map((s) => (
               <button
                 key={s}
@@ -99,9 +103,13 @@ export default function ContentPage() {
               </button>
             ))}
           </div>
+          <span className="hidden shrink-0 @max-xl/page:block max-md:!hidden">
+            <StatusMenu status={c.status} onChange={setStatus} />
+          </span>
           <div className="ml-auto flex shrink-0 items-center gap-1 max-md:gap-0">
-            <Button className="max-md:hidden" onClick={() => setHandoff(true)}>
-              <Sparkles className="size-3.5" /> 交给 AI
+            <Button className="max-md:hidden" title="交给 AI" onClick={() => setHandoff(true)}>
+              <Sparkles className="size-3.5" />
+              <span className="@max-xl/page:hidden">交给 AI</span>
             </Button>
             <Button
               variant="ghost"
@@ -187,7 +195,7 @@ function StatusMenu({ status, onChange }: { status: Status; onChange: (s: Status
   );
 }
 
-/** The name: tap it, or ⋯ → 改名, to rename (its folder follows). On a phone up to two lines, so a long one reads. */
+/** The name: tap it, or ⋯ → 改名, to rename (its folder keeps its number). On a phone up to two lines, so a long one reads. */
 function Title({ c, edit, setEdit }: { c: Content; edit: string | undefined; setEdit: (v: string | undefined) => void }) {
   const save = () => {
     const t = edit?.trim();

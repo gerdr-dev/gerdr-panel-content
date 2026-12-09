@@ -23,7 +23,7 @@
 
 ## 数据和文件
 
-- 文件夹在 `~/Gerdr/<项目>/内容/<名字>/`（`ctx.artifacts.folder`，按 id 认，在 Finder 里改名挪位置也找得到），资料库在 `~/Gerdr/<项目>/资料库/`。
+- 每条内容有编号（`c3`，像任务的 `t687`），文件夹按编号起：`~/Gerdr/<项目>/内容/c3/`（`ctx.artifacts.folder`，按 id 认，在 Finder 里挪位置也找得到）。改名只改列表上的名字，文件夹不动：这条内容的 AI 就在这个文件夹里干活（cwd），文件夹跟着名字改，等于把它脚下的地方挪走了。编号之前按名字起的旧文件夹，列表第一次读到时改成编号，旧名字留一个指过去的链接（之前对话里的路径还能打开）。资料库在 `~/Gerdr/<项目>/资料库/`。
 - 列表、定位、预设在 `user/data/`（`contents.json`、`profile.json`、`presets.json`），只属于这个人，不进仓库。
 - 一条内容一段 AI 对话（`contents.handoff` / `contents.chat`，cwd 是它的文件夹，标签 `content=<id>`）；再交给 AI 默认接着那段说。
 - AI 拿到的工具（`local/agent.ts`）：`content_info`、`content_list`、`content_update`、`content_add_post`、`writing_read`、`writing_update`；怎么做内容写在 `skills/content-studio/SKILL.md`。

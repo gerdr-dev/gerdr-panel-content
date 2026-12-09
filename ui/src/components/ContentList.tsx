@@ -26,7 +26,9 @@ export function ContentList({ selected, className }: { selected?: string; classN
   // Which contents have AI working on them right now
   const running = useSessions((s) => !!s.tags?.content && (s.status === "running" || s.status === "waiting"));
   const busy = useMemo(() => new Map(running.map((s) => [s.tags!.content, s.status])), [running]);
-  const list = (data ?? []).filter((c) => (tab === "all" || c.status === tab) && (!q.trim() || c.title.toLowerCase().includes(q.trim().toLowerCase())));
+  // By name or number ("c3")
+  const hit = (c: Content, s: string) => c.title.toLowerCase().includes(s) || c.id === s;
+  const list = (data ?? []).filter((c) => (tab === "all" || c.status === tab) && (!q.trim() || hit(c, q.trim().toLowerCase())));
   const count = (s: Status | "all") => (data ?? []).filter((c) => s === "all" || c.status === s).length;
   return (
     <div className={clsx("flex min-h-0 flex-col", className)}>
@@ -41,7 +43,7 @@ export function ContentList({ selected, className }: { selected?: string; classN
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
           <input
             className="w-full rounded-md border bg-background py-1.5 pr-2.5 pl-8 text-[13px] outline-none focus:border-ring"
-            placeholder="搜名字"
+            placeholder="搜名字或编号"
             value={q}
             onChange={(e) => setQ(e.target.value)}
           />
@@ -85,6 +87,8 @@ export function ContentList({ selected, className }: { selected?: string; classN
               <span className={clsx("shrink-0 pt-px text-[11px]", STATUS_TONE[c.status])}>{STATUS_LABEL[c.status]}</span>
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+              {/* Its number, as a task's: what its folder is called, what the agent and the user call it by */}
+              <span className="tabular-nums">{c.id}</span>
               {c.fresh && <span className="rounded-sm bg-brand/15 px-1.5 text-brand">AI 做完了</span>}
               {busy.get(c.id) === "running" && (
                 <span className="flex items-center gap-1 text-brand">

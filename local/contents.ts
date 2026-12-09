@@ -1,5 +1,6 @@
-// Contents: the list, one content, making one, handing it to AI, its publish records. Every content is a folder
-// (~/Gerdr/<project>/内容/<title>/) made when the content is: its brief is 稿子.md, everything made for it goes in there.
+// Contents: the list, one content, making one, handing it to AI, its publish records. Every content has a number (c3),
+// like a task, and a folder by that number (~/Gerdr/<project>/内容/c3/) made when the content is: its brief is 稿子.md,
+// everything made for it goes in there, and its worker runs in it.
 
 import {
   find,
@@ -21,7 +22,23 @@ import {
 
 const now = () => Date.now();
 
-const withFolder = (ctx: Ctx, c: Content) => ({ ...c, folder: folderOf(ctx, c).path });
+const withFolder = (ctx: Ctx, c: Content) => ({ ...c, folder: numbered(ctx, c) });
+
+/**
+ * The content's folder path, moved to its number first when it still has the title it was named by before folders were
+ * numbered (c1, c2). Gerdr takes the conversations working in it along (their cwd, artifacts folder) and leaves the old
+ * name as a link, so links in what they said before still open.
+ */
+function numbered(ctx: Ctx, c: Content): string {
+  const f = folderOf(ctx, c);
+  if (!f.exists || f.path.split("/").pop() === c.id) return f.path;
+  try {
+    return ctx.artifacts.rename(c.id, c.id) || f.path;
+  } catch (e: any) {
+    ctx.log(`${c.id} 的文件夹没能改成编号：${e?.message ?? e}`);
+    return f.path;
+  }
+}
 
 /** Every content, newest change first, with its folder's path. */
 export function list(_: unknown, ctx: Ctx) {
@@ -39,10 +56,9 @@ export function get(input: { id: string }, ctx: Ctx) {
 /** Makes the content's folder with 稿子.md, unless it has one. Returns its path. */
 async function ensureFolder(ctx: Ctx, c: Content, brief: string): Promise<string> {
   const f = folderOf(ctx, c);
-  if (!f.exists) {
-    await writeOutside(ctx, f.path, "稿子.md", brief);
-    folderOf(ctx, c); // gives the folder its identity and owner now that it exists
-  }
+  if (f.exists) return numbered(ctx, c);
+  await writeOutside(ctx, f.path, "稿子.md", brief);
+  folderOf(ctx, c); // gives the folder its identity and owner now that it exists
   return f.path;
 }
 
@@ -70,18 +86,10 @@ export async function create(input: { text: string; ai?: boolean; note?: string;
   return { ...get({ id: c.id }, ctx), session };
 }
 
-/** Changes a content: { id, title?, status? }. A new name renames its folder too. */
+/** Changes a content: { id, title?, status? }. Its folder keeps its number: the name is only what the list shows. */
 export function edit(input: { id: string; title?: string; status?: Status }, ctx: Ctx) {
   if (input.status && !STATUSES.includes(input.status)) throw new Error(`状态只能是 ${STATUSES.join(" / ")}`);
-  const before = find(loadContents(ctx), input.id);
   const title = input.title?.trim();
-  if (title && title !== before.title) {
-    try {
-      ctx.artifacts.rename(before.id, title);
-    } catch (e: any) {
-      ctx.log(`文件夹改名失败：${e?.message ?? e}`);
-    }
-  }
   return updateContents(ctx, (f) => {
     const c = find(f, input.id);
     if (title) c.title = title.slice(0, 80);

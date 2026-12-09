@@ -101,10 +101,14 @@ export const saveProfile = (ctx: Ctx, p: Profile) => writeJSON(ctx, FILES.profil
 export const loadPresets = (ctx: Ctx) => readJSON<Preset[]>(ctx, FILES.presets, DEFAULT_PRESETS);
 export const savePresets = (ctx: Ctx, p: Preset[]) => writeJSON(ctx, FILES.presets, p);
 
-/** The content's folder (~/Gerdr/<project>/内容/<title>/): an artifacts folder owned by this content. The path is always
- * asked of ctx.artifacts, never stored: the user may move or rename it in Finder. */
+/**
+ * The content's folder, ~/Gerdr/<project>/内容/<id>/ (内容/c3): an artifacts folder owned by this content. Named by its
+ * number, like a task's, never by its title: its worker runs in it (cwd), and a folder renamed with the title moved
+ * the ground under that worker (the person, 2026-12-09: "把每一篇文章的工作目录给固定下来…编号作为文件夹"). The
+ * path is always asked of ctx.artifacts, never stored: the user may still move it in Finder.
+ */
 export function folderOf(ctx: Ctx, c: Content) {
-  return ctx.artifacts.folder({ key: c.id, name: c.title || c.id, under: "内容" });
+  return ctx.artifacts.folder({ key: c.id, name: c.id, under: "内容" });
 }
 
 /** The shared library (资料库): material several contents use. */
