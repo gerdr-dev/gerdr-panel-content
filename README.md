@@ -12,15 +12,16 @@
 
 ## 部件（拼自己的看板）
 
-`ui/ui.json` 的 `parts` 列出能放进组合面板的部件：`/` 内容列表、`/part/chats` 对话列表，和三个整页 `/library`、`/writing`、`/profile`（标了 `"page": true`，在侧栏里只是一个小入口，几个挤一行，点开在右边分屏打开）。比如只用这两个列表、内容在上对话在下的看板（`gerdr panel new 写内容 --compose content`，再改它的 `ui/ui.json`）：
+`ui/ui.json` 的 `parts` 列出别的面板能放进自己屏幕的部件：`/` 内容列表、`/part/chats` 对话列表，和三个整页 `/library`、`/writing`、`/profile`（标了 `"page": true`，适合做成小入口 `<Tile>`，点开在右边分屏打开）。别的面板在自己的代码里用 `@gerdr/core` 的组件放它们，比如 Superagent 屏幕上加一个面板（`gerdr panel new 运营 --base superagent`），任务列表下面放内容列表、再一排入口：
 
-```json
-"compose": { "base": "content", "list": false,
-  "sidebar": [ { "id": "b1", "panel": "content", "path": "/", "height": 340 },
-               { "id": "b2", "panel": "content", "path": "/part/chats" } ] }
+```tsx
+<UnderList>
+  <Section id="contents" panel="content" path="/" />
+  <Tiles><Tile panel="content" path="/library" /><Tile panel="content" path="/writing" /></Tiles>
+</UnderList>
 ```
 
-`"list": false` 是不要底下那个面板自己的列表，左边只放这些部件；按住 ⌥ 能在界面上拖着换位置。
+按住 ⌥ 能在界面上拖着换位置、拿掉、加部件，松开后交给那个面板的 AI 改代码。
 
 ## 对话
 
