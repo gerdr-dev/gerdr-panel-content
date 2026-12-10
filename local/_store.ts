@@ -111,6 +111,15 @@ export function folderOf(ctx: Ctx, c: Content) {
   return ctx.artifacts.folder({ key: c.id, name: c.id, under: "内容" });
 }
 
+/**
+ * The folder every content's folder is in, ~/Gerdr/<project>/内容: where the panel's conversations work, so one of
+ * them reaches any content. Beside the library, which is in the project's artifacts directory itself.
+ */
+export function contentsRoot(ctx: Ctx) {
+  const lib = libraryDir(ctx).path;
+  return `${lib.slice(0, lib.lastIndexOf("/"))}/内容`;
+}
+
 /** The shared library (资料库): material several contents use. */
 export function libraryDir(ctx: Ctx) {
   return ctx.artifacts.folder({ key: "library", name: "资料库" });

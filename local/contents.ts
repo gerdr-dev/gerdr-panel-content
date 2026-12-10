@@ -3,6 +3,7 @@
 // everything made for it goes in there, and its worker runs in it.
 
 import {
+  contentsRoot,
   find,
   folderOf,
   loadContents,
@@ -86,6 +87,15 @@ export async function create(input: { text: string; ai?: boolean; note?: string;
   return { ...get({ id: c.id }, ctx), session };
 }
 
+/** A new content for an agent (content_create): its number and folder with 稿子.md, nothing handed out. */
+export async function createBare(input: { title: string; brief?: string }, ctx: Ctx) {
+  const title = (input.title ?? "").trim().replace(/^#+\s*/, "");
+  if (!title) throw new Error("给这条内容起个名字");
+  const c = addContent(ctx, title);
+  await ensureFolder(ctx, c, `# ${title}\n\n${input.brief?.trim() || "（这条内容要做什么、要求、大纲、参考，写在这里。）"}\n`);
+  return get({ id: c.id }, ctx);
+}
+
 /** Changes a content: { id, title?, status? }. Its folder keeps its number: the name is only what the list shows. */
 export function edit(input: { id: string; title?: string; status?: Status }, ctx: Ctx) {
   if (input.status && !STATUSES.includes(input.status)) throw new Error(`状态只能是 ${STATUSES.join(" / ")}`);
@@ -129,7 +139,7 @@ function firstMessage(ctx: Ctx, c: Content, dir: string, note: string, source?: 
     note.trim(),
     "",
     "---",
-    `这条内容：「${c.title}」（id ${c.id}），文件夹 ${dir}。先读里面的 稿子.md，照 content-studio 这个 skill 做，做出来的都放进这个文件夹。`,
+    `这条内容：「${c.title}」（id ${c.id}），文件夹 ${dir}（你的工作目录是它上一层的 内容/，每条内容一个文件夹）。先读里面的 稿子.md，照 content-studio 这个 skill 做，做出来的都放进这条内容的文件夹。`,
     ...(source ? [`它是照「${source.title}」（id ${source.id}）另写的：先看那条的文件夹 ${folderOf(ctx, source).path}，原内容不动。`] : []),
     "",
     "我的定位：",
@@ -164,10 +174,14 @@ export async function chat(input: { id: string }, ctx: Ctx) {
   return { session: await startFor(ctx, c, dir) };
 }
 
-/** Opens a conversation in the content's folder (tagged content=<id>) and makes it the content's current one. */
+/**
+ * Opens a conversation for the content (tagged content=<id>) and makes it the content's current one. It works in 内容/,
+ * as every conversation of the panel does (chats.ts), so it can look at the others too; its artifacts folder is the
+ * content's own.
+ */
 async function startFor(ctx: Ctx, c: Content, dir: string, prompt?: string, agent?: string) {
   const s = await ctx.sessions.start({
-    cwd: dir,
+    cwd: contentsRoot(ctx),
     ...(prompt ? { prompt } : {}),
     title: c.title,
     artifactsDir: dir,

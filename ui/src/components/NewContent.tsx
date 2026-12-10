@@ -11,23 +11,24 @@ import { useOpenContent } from "../lib/place";
  * 新建内容: what's written becomes its 稿子.md (the first line its name). 自己写 opens it; 让 AI 做 hands it to a worker
  * right away and opens it with the worker's chat beside the files.
  */
-export function NewContent({ onClose }: { onClose: () => void }) {
+export function NewContent({ onClose, whole, onMade }: { onClose: () => void; whole?: boolean; onMade?: (c: Content & { session?: string }) => void }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState<"self" | "ai">();
   const openContent = useOpenContent();
   const go = async (ai: boolean) => {
     setBusy(ai ? "ai" : "self");
     try {
-      const c = await run<Content>("contents.create", { text, ai });
+      const c = await run<Content & { session?: string }>("contents.create", { text, ai });
       onClose();
-      openContent(c.id);
+      if (onMade) onMade(c);
+      else openContent(c.id);
     } catch (e: any) {
       toast.error(e.message);
       setBusy(undefined);
     }
   };
   return (
-    <Dialog title="新建内容" onClose={onClose} wide>
+    <Dialog title="新建内容" onClose={onClose} wide whole={whole}>
       <textarea
         autoFocus
         className={`${inputCls} h-44 resize-none leading-6`}

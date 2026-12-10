@@ -2,10 +2,12 @@
   "title": "内容",
   "icon": "feather",
   "screen": true,
+  "chat": false,
   "parts": [
-    {
-      "path": "/",
-      "title": "内容列表"
-    }
+    { "path": "/", "title": "内容列表" },
+    { "path": "/part/chats", "title": "对话列表" },
+    { "path": "/library", "title": "资料库" },
+    { "path": "/writing", "title": "写法" },
+    { "path": "/profile", "title": "我的定位" }
   ]
 }

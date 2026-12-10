@@ -7,6 +7,8 @@ import { project, run, showSession } from "./lib/gerdr";
 import type { Content } from "./lib/data";
 import { ContentList } from "./components/ContentList";
 import { BoxWideProvider, useBoxWide, usePanelPane, useWide } from "./lib/place";
+import { canHostCode, CodeView } from "./lib/code";
+import { CodeHooks, Side } from "./components/Side";
 
 // The menu on the left and the page on the right (内容 adds the list of contents between them); below md the menu is a row of tabs above the page.
 // Drawn outside its own screen (a composed panel's block, a split: usePanelPane) there is no menu and no list
@@ -19,8 +21,22 @@ const MENU = [
   { to: "/profile", label: "我的定位", icon: UserRound, end: true },
 ];
 
+// Its own screen, where Gerdr can: Code of its own, the contents and the conversations as its list (components/Side.tsx),
+// a content's page and each conversation as panes on the right. The menu-and-page screen below is for a Gerdr without
+// CodeView, and for the panel's pages put elsewhere (a composed panel's block, a pane).
 export default function Layout() {
   const where = usePanelPane();
+  if (!where && canHostCode)
+    return (
+      <>
+        <CodeHooks />
+        <CodeView list="replace" sidebar={<Side />} />
+      </>
+    );
+  return <Paged where={where} />;
+}
+
+function Paged({ where }: { where: ReturnType<typeof usePanelPane> }) {
   const box = useRef<HTMLDivElement>(null);
   const boxWide = useBoxWide(box, !!where);
   return (
@@ -35,16 +51,16 @@ export default function Layout() {
 function Frame({ own }: { own: boolean }) {
   const nav = useNavigate();
   // A content's conversation brought up from elsewhere (a notification, the inbox): open that content, its chat beside
-  useEffect(
-    () =>
-      onShowSession(project, async (session) => {
-        const list = await run<Content[]>("contents.list").catch(() => []);
-        const c = list.find((x) => x.session === session || x.sessions?.includes(session));
-        if (c) nav(`/c/${c.id}`);
-        else showSession(session);
-      }),
-    [nav],
-  );
+  useEffect(() => {
+    // Only its own screen answers: a page in a block or a pane isn't where its conversations go
+    if (!own) return;
+    return onShowSession(project, async (session) => {
+      const list = await run<Content[]>("contents.list").catch(() => []);
+      const c = list.find((x) => x.session === session || x.sessions?.includes(session));
+      if (c) nav(`/c/${c.id}`);
+      else showSession(session);
+    });
+  }, [nav, own]);
   usePhoneMenu(MENU.map((m) => ({ label: m.label, icon: <m.icon className="size-4" />, onSelect: () => nav(m.to) })));
   const path = useLocation().pathname;
   // 内容 stays lit on a content's own page (/c/<id>)
@@ -73,7 +89,8 @@ function Frame({ own }: { own: boolean }) {
       <main className="flex min-w-0 flex-1 flex-col">
         {/* On a phone the pages ride in Gerdr's top bar, right of ☰ (PhoneBar), instead of a strip of their own.
             A content's own page puts its header there instead: it has its back arrow, the drawer has these pages */}
-        {!path.startsWith("/c/") && (
+        {/* A part (/part/…) is a list for a block, with no menu of its own */}
+        {!path.startsWith("/c/") && !path.startsWith("/part/") && (
           <PhoneBar>
             <nav className="flex min-w-0 gap-0.5 overflow-x-auto md:hidden [scrollbar-width:none]">
               {MENU.map((it) => (

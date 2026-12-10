@@ -3,8 +3,11 @@ import { useEffect } from "react";
 import { X } from "lucide-react";
 import { usePortalContainer } from "@gerdr/core";
 
-/** A plain dialog drawn inside the panel's own area (usePortalContainer), closed by Esc or the backdrop. */
-export function Dialog({ title, onClose, children, wide }: { title: string; onClose: () => void; children: React.ReactNode; wide?: boolean }) {
+/**
+ * A plain dialog drawn inside the panel's own area (usePortalContainer), closed by Esc or the backdrop. `whole`: over the
+ * whole window instead, for one opened from the list in Code's frame: the panel's own area is hidden under Code there.
+ */
+export function Dialog({ title, onClose, children, wide, whole }: { title: string; onClose: () => void; children: React.ReactNode; wide?: boolean; whole?: boolean }) {
   const box = usePortalContainer();
   useEffect(() => {
     const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -23,7 +26,7 @@ export function Dialog({ title, onClose, children, wide }: { title: string; onCl
         <div className="p-4">{children}</div>
       </div>
     </div>,
-    box ?? document.body,
+    (!whole && box) || document.body,
   );
 }
 

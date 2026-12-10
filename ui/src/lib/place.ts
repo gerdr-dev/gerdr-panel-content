@@ -12,11 +12,20 @@ const c = core as Record<string, unknown>;
 export const usePanelPane = (c.usePanelPane as (() => Place) | undefined) ?? (() => null);
 const useOpenPage = (c.useOpenPage as (() => ((path: string) => void) | null) | undefined) ?? (() => null);
 
-/** Open content `id`: from a block, in a split on the right (the block stays the list); anywhere else, here. */
-export function useOpenContent() {
+/**
+ * Open one of the panel's pages: from a list a list's width (a composed panel's block, or our own list in Code's
+ * frame), in a pane on the right, the list staying; anywhere else, here.
+ */
+export function useOpenPanelPage() {
   const open = useOpenPage();
   const nav = useNavigate();
-  return (id: string) => (open ? open(`/c/${id}`) : nav(`/c/${id}`));
+  return (path: string) => (open ? open(path) : nav(path));
+}
+
+/** Open content `id` (useOpenPanelPage). */
+export function useOpenContent() {
+  const open = useOpenPanelPage();
+  return (id: string) => open(`/c/${id}`);
 }
 
 /** layout.tsx: how wide the page's own box is, when it isn't the whole screen (null: it is, the window decides). */

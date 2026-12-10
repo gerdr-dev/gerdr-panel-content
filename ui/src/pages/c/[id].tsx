@@ -10,14 +10,16 @@ import { Posts } from "../../components/Posts";
 import { openChat, run } from "../../lib/gerdr";
 import { useWide } from "../../components/ContentList";
 import { STATUS_LABEL, STATUS_TONE, useRun, type Content, type Status } from "../../lib/data";
+import { canHostCode, showInCodeView, usePageTitle } from "../../lib/code";
 
 type Tab = "files" | "posts";
 
 /**
  * One content: its name and status on top, its folder (files: brief, copy, images, videos; Markdown edited in place) and
- * its publish records. Its conversation is not drawn here: it goes in the panel agent's column on Gerdr's right
- * (openChat), so that one column is where every talk in this panel happens and what's typed there is about the content
- * on screen. On a phone that column is Gerdr's 助手 tab, reached with 对话 (opening it on its own would leave the page).
+ * its publish records. Its conversation is not drawn here. Where the panel is a Code of its own (layout.tsx) this page
+ * is a pane, and a conversation 交给 AI starts opens as a pane beside it, one of the panel's conversations (the list
+ * under the contents); what's typed in any of them carries what's on screen (useScreenContext). On an older Gerdr it
+ * goes in the panel agent's column on the right (openChat); on a phone, reached with 对话.
  */
 export default function ContentPage() {
   const { id = "" } = useParams();
@@ -28,6 +30,10 @@ export default function ContentPage() {
   const [rename, setRename] = useState<string>(); // the title being edited (undefined: not editing)
   const session = useSession(c?.session);
   const wide = useWide();
+  // In a pane its tab says which content (not the panel's name)
+  usePageTitle(c?.title);
+  // A conversation for this content: beside it, as a pane of the panel's Code; else the agent column
+  const show = (s: string) => (canHostCode ? showInCodeView(s, { beside: true }) : openChat(s));
   // What this page shows goes along with what the user says to the agent on the right (with the file open below and
   // any selected text, which Gerdr adds itself), so "this one" / "this paragraph" needs no path
   useScreenContext(
@@ -43,11 +49,12 @@ export default function ContentPage() {
   const shown = useRef("");
   const talk = (id: string) =>
     run<{ session: string }>("contents.chat", { id }).then(
-      (r) => openChat(r.session),
+      (r) => show(r.session),
       (e) => toast.error(e.message),
     );
+  // The agent column follows the open content; with conversations as panes nothing opens by itself
   useEffect(() => {
-    if (!wide || !c || shown.current === c.id) return;
+    if (canHostCode || !wide || !c || shown.current === c.id) return;
     shown.current = c.id;
     void talk(c.id);
   }, [wide, c?.id]);
@@ -169,7 +176,7 @@ export default function ContentPage() {
         <Handoff
           content={c}
           onClose={() => setHandoff(false)}
-          onSent={(session) => openChat(session)}
+          onSent={(session) => show(session)}
         />
       )}
     </div>

@@ -4,6 +4,7 @@ import { Button } from "../components/Button";
 import { ContentList, useWide } from "../components/ContentList";
 import { usePanelPane } from "../lib/place";
 import { NewContent } from "../components/NewContent";
+import { Contents } from "../components/Side";
 
 // Home. On a phone it is the list of contents; on a wide screen the list is the column on the left (layout.tsx), so
 // this is the right side before a content is picked. Outside its own screen there is no list column: it is the list.
@@ -11,6 +12,8 @@ export default function Home() {
   const wide = useWide();
   const where = usePanelPane();
   const [creating, setCreating] = useState(false);
+  // A composed panel's block is a list's width beside Gerdr's panes: the one-line list, a row opening on the right
+  if (where?.place === "side") return <Contents className="h-full" />;
   if (!wide || where) return <ContentList className="h-full" />;
   return (
     <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
