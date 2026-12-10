@@ -8,6 +8,20 @@ import { FAV_STATUSES, favFolderOf, findFav, loadFavorites, updateFavorites, typ
 
 const now = () => Date.now();
 
+/**
+ * The agent (a Gerdr role, Settings → Agent / `gerdr agent create`) analyses run on: user/settings.json
+ * `{ "collect": { "agent": "<role id>" } }`. A role carries its own prompt, skills and MCP servers, which is how the
+ * person gives this "bot" tools of its own; unset = Gerdr's default agent.
+ */
+function collectAgent(ctx: Ctx): string {
+  if (!ctx.fs.stat("user/settings.json")) return "";
+  try {
+    return String(JSON.parse(ctx.fs.read("user/settings.json"))?.collect?.agent ?? "").trim();
+  } catch {
+    return "";
+  }
+}
+
 const withFolder = (ctx: Ctx, x: Favorite) => ({ ...x, folder: favFolderOf(ctx, x).path });
 
 /** The first http(s) link in a text, trailing punctuation off. */
@@ -94,6 +108,7 @@ export async function intake(input: { text?: string; files?: { path: string; nam
     "我的定位（拆解里「对我有什么用」照它写）：",
     profileText(loadProfile(ctx)),
   ].join("\n");
+  const agent = input?.agent || collectAgent(ctx);
   const s = await ctx.sessions.start({
     cwd: dir,
     prompt,
@@ -101,7 +116,7 @@ export async function intake(input: { text?: string; files?: { path: string; nam
     artifactsDir: dir,
     workspace: "none",
     tags: { favorite: x.id },
-    ...(input?.agent ? { agent: input.agent } : {}),
+    ...(agent ? { agent } : {}),
   });
   updateFavorites(ctx, (f) => {
     const y = findFav(f, x.id);

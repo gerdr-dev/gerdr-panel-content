@@ -49,6 +49,8 @@ gerdr panel intake default/content:collect "https://… 这个视频拍得好，
 
 它调用 `favorites.intake`，输入 `{ text, files?, from? }`（`from` 写是谁交来的：面板、任务、对话），返回 `{ summary, id, folder, session }`。收藏夹页面的输入框调的也是它。
 
+拆解用哪个 agent：`user/settings.json` 里写 `{ "collect": { "agent": "<角色 id>" } }`（角色在 Gerdr 设置 → Agent 里建，或 `gerdr agent create`，带自己的 prompt、skill、MCP）；不写就用 Gerdr 的默认 agent。
+
 ## 没做的
 
 - 选题（用户不要：新建就直接开始做）。
