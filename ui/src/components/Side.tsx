@@ -76,21 +76,25 @@ export function Side() {
   if (!Stack || !Section)
     return (
       <div className="flex h-full min-h-0 flex-col">
-        <Contents className="min-h-0 flex-1 basis-0" titled />
-        <Chats className="min-h-0 flex-1 basis-0 border-t" titled />
+        <Contents className="min-h-0 flex-1 basis-0" titled flush />
+        <Chats className="min-h-0 flex-1 basis-0 border-t" titled flush />
       </div>
     );
   return (
     <Stack id="side">
       <Section id="contents" title="内容" actions={<AddButton title="新建内容" onClick={() => setCreating(true)} />}>
-        <Contents className="absolute inset-0" places creating={creating} onCreating={setCreating} />
+        <Contents className="absolute inset-0" places flush creating={creating} onCreating={setCreating} />
       </Section>
       <Section id="chats" title="对话" actions={<AddButton title="新对话（⌘T）" onClick={start} />}>
-        <Chats className="absolute inset-0" noAdd />
+        <Chats className="absolute inset-0" noAdd flush />
       </Section>
     </Stack>
   );
 }
+
+// In Code's frame (our own screen) the sidebar already keeps a margin from its edges, so the lists add none: theirs on top
+// of it put our rows 8px further in than Code's and the Superagent's (the person, 2026-12-10: 左边的间隙太宽了). In a
+// block of another panel's screen nothing frames them, and they keep theirs. Rows pad as Code's rows do (6px).
 
 /** Starts one of our conversations, in 内容/ (⌘T's). */
 function useStartChat() {
@@ -102,7 +106,7 @@ function useStartChat() {
  * Every content, one line each, newest change first; a row opens its page on the right. `titled`: a header of its own
  * (in a composed panel's block the block's header names it). The search row filters by name or number. `places`: the
  * shared pages under the list (with `titled` by default). `onCreating`: the + is on the block's header instead, which
- * opens the new-content box through `creating`.
+ * opens the new-content box through `creating`. `flush`: no side margin of its own, in a frame that has one (see above Side's helpers).
  */
 export function Contents({
   className,
@@ -110,12 +114,14 @@ export function Contents({
   places = titled,
   creating: asked,
   onCreating,
+  flush,
 }: {
   className?: string;
   titled?: boolean;
   places?: boolean;
   creating?: boolean;
   onCreating?: (on: boolean) => void;
+  flush?: boolean;
 }) {
   const open = useOpenPanelPage();
   const [own, setOwn] = useState(false);
@@ -133,7 +139,7 @@ export function Contents({
   return (
     <section className={clsx("flex flex-col", className)}>
       {titled && <Head label="内容" onAdd={() => setCreating(true)} addTitle="新建内容" />}
-      <div className="flex shrink-0 items-center gap-1 px-2 pt-1 pb-1">
+      <div className={clsx("flex shrink-0 items-center gap-1 pt-1 pb-1", !flush && "px-2")}>
         <div className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-2 size-3 -translate-y-1/2 text-muted-foreground" />
           <input
@@ -145,7 +151,7 @@ export function Contents({
         </div>
         {!titled && !onCreating && <AddButton title="新建内容" onClick={() => setCreating(true)} />}
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-1">
+      <div className={clsx("min-h-0 flex-1 overflow-y-auto pb-1", !flush && "px-2")}>
         {error && <p className="px-2 py-2 text-[12px] text-bad">{error}</p>}
         {contents && !contents.length && <p className="px-2 py-3 text-[12px] text-muted-foreground">还没有内容。点 + 新建一条，或者在对话里让 AI 写一篇。</p>}
         {contents && contents.length > 0 && !list.length && <p className="px-2 py-3 text-[12px] text-muted-foreground">没有符合的内容</p>}
@@ -154,7 +160,7 @@ export function Contents({
             key={c.id}
             onClick={() => open(`/c/${c.id}`)}
             className={clsx(
-              "flex h-7 w-full items-center gap-2 rounded-md px-2 text-left text-[13px] hover:bg-accent/60 max-md:h-10",
+              "flex h-7 w-full items-center gap-2 rounded-md px-1.5 text-left text-[13px] hover:bg-accent/60 max-md:h-10",
               front === `/c/${c.id}` && "bg-accent hover:bg-accent",
             )}
           >
@@ -170,7 +176,7 @@ export function Contents({
       </div>
       {/* The pages every content shares. In a composed panel they are parts of their own too, put where the person wants */}
       {places && (
-        <div className="flex shrink-0 gap-0.5 px-2 pb-1.5">
+        <div className={clsx("flex shrink-0 gap-0.5 pb-1.5", !flush && "px-2")}>
           <Place icon={<FolderOpen />} label="资料库" on={front === "/library"} onClick={() => open("/library")} />
           <Place icon={<PenLine />} label="写法" on={front === "/writing"} onClick={() => open("/writing")} />
           <Place icon={<UserRound />} label="我的定位" on={front === "/profile"} onClick={() => open("/profile")} />
@@ -192,15 +198,15 @@ export function Contents({
 
 /**
  * This panel's conversations, as Code's rows: the open ones, then the recent ones; + starts one in 内容/. `noAdd`: the
- * + is on the block's header, not under the list.
+ * + is on the block's header, not under the list. `flush`: as Contents'.
  */
-export function Chats({ className, titled, noAdd }: { className?: string; titled?: boolean; noAdd?: boolean }) {
+export function Chats({ className, titled, noAdd, flush }: { className?: string; titled?: boolean; noAdd?: boolean; flush?: boolean }) {
   const { panes, loose } = useConversations();
   const start = useStartChat();
   return (
     <section className={clsx("flex flex-col", className)}>
       {titled && <Head label="对话" onAdd={start} addTitle="新对话（⌘T）" />}
-      <div className="min-h-0 flex-1 overflow-y-auto px-2 pt-1 pb-2">
+      <div className={clsx("min-h-0 flex-1 overflow-y-auto pt-1 pb-2", !flush && "px-2")}>
         {panes.map((r) => (
           <CodeRow key={r.pane} pane={r.pane} />
         ))}
