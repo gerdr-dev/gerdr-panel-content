@@ -29,6 +29,8 @@ type Core = {
   useCodeOverview?: (sessions: string[]) => void;
   useCodeNoun?: (noun: string) => void;
   usePageTitle?: (title: string | undefined) => void;
+  Stack?: (props: { id?: string; className?: string; children: ReactNode }) => ReactNode;
+  Section?: (props: { id: string; title?: string; icon?: ReactNode; height?: number; folded?: boolean; actions?: ReactNode; children?: ReactNode }) => ReactNode;
 };
 const c = core as unknown as Core;
 
@@ -47,3 +49,9 @@ export const useCodeOverview = c.useCodeOverview ?? (() => {});
 export const useCodeNoun = c.useCodeNoun ?? (() => {});
 /** In a pane: the pane's head and tab say what the page shows (a content's name) instead of the panel's. */
 export const usePageTitle = c.usePageTitle ?? (() => {});
+/**
+ * Gerdr's blocks (a Gerdr from 2026-12-10 on): a column whose blocks share its height, resized by the line between them
+ * and folded from their header, the person's heights kept by Gerdr. Undefined on an older one.
+ */
+export const Stack = c.Stack;
+export const Section = c.Section;

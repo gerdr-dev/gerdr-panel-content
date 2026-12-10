@@ -5,7 +5,7 @@ import { onShowSession, useSessions } from "@gerdr/core";
 import { project, run } from "../lib/gerdr";
 import { STATUS_LABEL, STATUS_TONE, useRun, type Content } from "../lib/data";
 import { useOpenPanelPage } from "../lib/place";
-import { CodeRow, newCodeTab, showInCodeView, useCodeDirs, useCodeNoun, useCodeOrder, useCodeOverview, useCodeRows, useCodeStart } from "../lib/code";
+import { CodeRow, newCodeTab, Section, showInCodeView, Stack, useCodeDirs, useCodeNoun, useCodeOrder, useCodeOverview, useCodeRows, useCodeStart } from "../lib/code";
 import { NewContent } from "./NewContent";
 
 // The panel's two lists, each a part of its own (ui.json "parts"), so a composed panel lays them out as the person
@@ -65,23 +65,62 @@ export function CodeHooks() {
   return null;
 }
 
-/** The panel's own list in Code's frame: the contents on top, the conversations below, half each. */
+/**
+ * The panel's own list in Code's frame: the contents on top, the conversations below. As Gerdr's blocks where it has
+ * them: the line between them resizes them, each folds, and Gerdr keeps the heights (the person, 2026-12-10: 线条这个
+ * 无法拖动高度了吗; it never could, it was a border); the +s sit on their headers. Half each on an older Gerdr.
+ */
 export function Side() {
+  const [creating, setCreating] = useState(false);
+  const start = useStartChat();
+  if (!Stack || !Section)
+    return (
+      <div className="flex h-full min-h-0 flex-col">
+        <Contents className="min-h-0 flex-1 basis-0" titled />
+        <Chats className="min-h-0 flex-1 basis-0 border-t" titled />
+      </div>
+    );
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <Contents className="min-h-0 flex-1 basis-0" titled />
-      <Chats className="min-h-0 flex-1 basis-0 border-t" titled />
-    </div>
+    <Stack id="side">
+      <Section id="contents" title="内容" actions={<AddButton title="新建内容" onClick={() => setCreating(true)} />}>
+        <Contents className="absolute inset-0" places creating={creating} onCreating={setCreating} />
+      </Section>
+      <Section id="chats" title="对话" actions={<AddButton title="新对话（⌘T）" onClick={start} />}>
+        <Chats className="absolute inset-0" noAdd />
+      </Section>
+    </Stack>
   );
+}
+
+/** Starts one of our conversations, in 内容/ (⌘T's). */
+function useStartChat() {
+  const root = useRoot();
+  return () => newCodeTab(root ? { cwd: root } : undefined);
 }
 
 /**
  * Every content, one line each, newest change first; a row opens its page on the right. `titled`: a header of its own
- * (in a composed panel's block the block's header names it). The search row filters by name or number.
+ * (in a composed panel's block the block's header names it). The search row filters by name or number. `places`: the
+ * shared pages under the list (with `titled` by default). `onCreating`: the + is on the block's header instead, which
+ * opens the new-content box through `creating`.
  */
-export function Contents({ className, titled }: { className?: string; titled?: boolean }) {
+export function Contents({
+  className,
+  titled,
+  places = titled,
+  creating: asked,
+  onCreating,
+}: {
+  className?: string;
+  titled?: boolean;
+  places?: boolean;
+  creating?: boolean;
+  onCreating?: (on: boolean) => void;
+}) {
   const open = useOpenPanelPage();
-  const [creating, setCreating] = useState(false);
+  const [own, setOwn] = useState(false);
+  const creating = asked ?? own;
+  const setCreating = onCreating ?? setOwn;
   const [q, setQ] = useState("");
   const { data: contents, error } = useRun<Content[]>("contents.list");
   // Which of our pages is in front: its row is lit
@@ -104,7 +143,7 @@ export function Contents({ className, titled }: { className?: string; titled?: b
             onChange={(e) => setQ(e.target.value)}
           />
         </div>
-        {!titled && <AddButton title="新建内容" onClick={() => setCreating(true)} />}
+        {!titled && !onCreating && <AddButton title="新建内容" onClick={() => setCreating(true)} />}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-1">
         {error && <p className="px-2 py-2 text-[12px] text-bad">{error}</p>}
@@ -130,7 +169,7 @@ export function Contents({ className, titled }: { className?: string; titled?: b
         ))}
       </div>
       {/* The pages every content shares. In a composed panel they are parts of their own too, put where the person wants */}
-      {titled && (
+      {places && (
         <div className="flex shrink-0 gap-0.5 px-2 pb-1.5">
           <Place icon={<FolderOpen />} label="资料库" on={front === "/library"} onClick={() => open("/library")} />
           <Place icon={<PenLine />} label="写法" on={front === "/writing"} onClick={() => open("/writing")} />
@@ -151,11 +190,13 @@ export function Contents({ className, titled }: { className?: string; titled?: b
   );
 }
 
-/** This panel's conversations, as Code's rows: the open ones, then the recent ones; + starts one in 内容/. */
-export function Chats({ className, titled }: { className?: string; titled?: boolean }) {
-  const root = useRoot();
+/**
+ * This panel's conversations, as Code's rows: the open ones, then the recent ones; + starts one in 内容/. `noAdd`: the
+ * + is on the block's header, not under the list.
+ */
+export function Chats({ className, titled, noAdd }: { className?: string; titled?: boolean; noAdd?: boolean }) {
   const { panes, loose } = useConversations();
-  const start = () => newCodeTab(root ? { cwd: root } : undefined);
+  const start = useStartChat();
   return (
     <section className={clsx("flex flex-col", className)}>
       {titled && <Head label="对话" onAdd={start} addTitle="新对话（⌘T）" />}
@@ -167,7 +208,7 @@ export function Chats({ className, titled }: { className?: string; titled?: bool
           <CodeRow key={id} session={id} />
         ))}
         {!panes.length && !loose.length && <p className="px-2 py-2 text-[12px] text-muted-foreground">让 AI 写一篇、改一篇，或者几篇一起改。</p>}
-        {!titled && (
+        {!titled && !noAdd && (
           <button
             onClick={start}
             className="mt-0.5 flex h-7 w-full items-center gap-2 rounded-md px-2 text-[12px] text-muted-foreground hover:bg-accent/60 hover:text-foreground max-md:h-10"
