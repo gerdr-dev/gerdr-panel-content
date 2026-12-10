@@ -52,3 +52,23 @@ export function ago(ms: number) {
   const d = new Date(ms);
   return `${d.getMonth() + 1}月${d.getDate()}日`;
 }
+
+export type FavStatus = "analyzing" | "done" | "failed";
+export const FAV_LABEL: Record<FavStatus, string> = { analyzing: "拆解中", done: "已拆解", failed: "没拆成" };
+export const FAV_TONE: Record<FavStatus, string> = { analyzing: "text-brand", done: "text-ok", failed: "text-bad" };
+export type Favorite = {
+  id: string;
+  title: string;
+  url?: string;
+  text: string;
+  status: FavStatus;
+  summary?: string;
+  tags?: string[];
+  session?: string;
+  sessions?: string[];
+  fresh?: boolean;
+  from?: { panel?: string; session?: string; task?: string; label?: string };
+  createdAt: number;
+  updatedAt: number;
+  folder: string;
+};

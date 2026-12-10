@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { FolderOpen, PenLine, Plus, Search, Sparkles, UserRound } from "lucide-react";
+import { Bookmark, FolderOpen, PenLine, Plus, Search, Sparkles, UserRound } from "lucide-react";
 import clsx from "clsx";
 import { onShowSession, useSessions } from "@gerdr/core";
 import { project, run } from "../lib/gerdr";
@@ -177,6 +177,7 @@ export function Contents({
       {/* The pages every content shares. In a composed panel they are parts of their own too, put where the person wants */}
       {places && (
         <div className={clsx("flex shrink-0 gap-0.5 pb-1.5", !flush && "px-2")}>
+          <Place icon={<Bookmark />} label="收藏夹" on={front === "/favorites" || !!front?.startsWith("/f/")} onClick={() => open("/favorites")} />
           <Place icon={<FolderOpen />} label="资料库" on={front === "/library"} onClick={() => open("/library")} />
           <Place icon={<PenLine />} label="写法" on={front === "/writing"} onClick={() => open("/writing")} />
           <Place icon={<UserRound />} label="我的定位" on={front === "/profile"} onClick={() => open("/profile")} />
@@ -250,7 +251,7 @@ function AddButton({ title, onClick }: { title: string; onClick: () => void }) {
   );
 }
 
-/** One of the pages every content shares (资料库, 写法, 我的定位): small, under the contents. */
+/** One of the pages every content shares (收藏夹, 资料库, 写法, 我的定位): small, under the contents. */
 function Place({ icon, label, on, onClick }: { icon: React.ReactElement<{ className?: string }>; label: string; on: boolean; onClick: () => void }) {
   return (
     <button

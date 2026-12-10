@@ -3,6 +3,8 @@
 import { contentOfSession, contentsRoot, find, folderOf, libraryDir, loadContents, loadProfile, profileText, STATUSES } from "./_store";
 import { addPost, createBare, edit } from "./contents";
 import { list as writingList, read as writingRead, save as writingSave } from "./writing";
+import { FAV_STATUSES, favFolderOf, favoriteOfSession, findFav, loadFavorites } from "./_favorites";
+import { edit as favEdit } from "./favorites";
 
 export const tools = {
   writing_read: {
@@ -59,6 +61,25 @@ export const tools = {
       required: ["platform"],
     },
   },
+  favorite_update: {
+    description:
+      "Write back what you found about the favourite (收藏) you are taking apart: title (the work's own name, or one line saying what it is), summary (one or two lines: what it is and why it's good), tags (3–5), status (done when 拆解.md is written; failed when you couldn't get at the work, with summary saying why). Leave id out for your own.",
+    input: {
+      type: "object",
+      properties: {
+        id: { type: "string", description: "a favourite's id (f3); leave out for your own" },
+        title: { type: "string" },
+        summary: { type: "string" },
+        tags: { type: "array", items: { type: "string" } },
+        status: { type: "string", enum: FAV_STATUSES },
+      },
+    },
+  },
+  favorite_list: {
+    description:
+      "The user's favourites (收藏夹): good work they kept, each taken apart in 拆解.md in its folder (why it's good, what can be borrowed). Look here for references before writing a content: find the related ones by title / summary / tags and read their 拆解.md.",
+    input: { type: "object", properties: {} },
+  },
 };
 
 export function writing_read(input: { name?: string }, ctx: Ctx) {
@@ -100,11 +121,34 @@ export function content_add_post(input: { id?: string; platform: string; url?: s
   return { ...p, gerdrCard: { title: `已记下发布：${p.platform}`, body: p.url ?? "", tone: "ok" } };
 }
 
+function myFavorite(ctx: Ctx, id?: string) {
+  if (id) return findFav(loadFavorites(ctx), id);
+  const x = favoriteOfSession(ctx, ctx.caller.session);
+  if (!x) throw new Error("这段对话不是在拆解某条收藏：传 id（favorite_list 里找）");
+  return x;
+}
+
+export function favorite_update(input: { id?: string; title?: string; summary?: string; tags?: string[]; status?: any }, ctx: Ctx) {
+  const x = favEdit({ ...input, id: myFavorite(ctx, input.id).id }, ctx);
+  return { ...x, gerdrCard: { title: `收藏夹：${x.title}`, body: x.summary ?? "", tone: "ok" } };
+}
+
+export function favorite_list(_: unknown, ctx: Ctx) {
+  return loadFavorites(ctx)
+    .items.slice()
+    .sort((a, b) => b.createdAt - a.createdAt)
+    .map((x) => ({ id: x.id, title: x.title, url: x.url, status: x.status, summary: x.summary, tags: x.tags, folder: favFolderOf(ctx, x).path }));
+}
+
 /** Told to each conversation of ours when its agent starts: where it is and what it works on (survives /clear). */
 export function instructions(_: unknown, ctx: Ctx) {
   const root = contentsRoot(ctx);
   const where = `你是内容面板里的一段对话，工作目录是 ${root}：用户的每条内容（文章、图文、视频……）一个按编号起名的文件夹（c3/），里面的 稿子.md 是这条内容的要求。消息前面附的「正在看」（<gerdr-screen>）是用户发话时开着的那条内容和文件，「这篇」「这段」「这个文件」指的就是它。做法见 content-studio skill。`;
+  const fav = favoriteOfSession(ctx, ctx.caller.session);
+  if (fav)
+    return `你是内容面板里拆解一条收藏的对话：收藏 ${fav.id}「${fav.title}」，文件夹 ${favFolderOf(ctx, fav).path}（你的工作目录），用户的原话和链接在里面的 原文.md，拆解写在 拆解.md。做法见 collect-analysis skill；拆解有了新结论就用 favorite_update 写回 title / summary / tags。`;
   const c = contentOfSession(ctx, ctx.caller.session);
-  if (!c) return `${where}用户要新写一条就用 content_create 建（有了编号和文件夹再动手）；说的是已有的哪一条不清楚时，用 content_list 找或者问一句。只动用户说的那几条的文件夹。`;
+  if (!c)
+    return `${where}用户要新写一条就用 content_create 建（有了编号和文件夹再动手）；说的是已有的哪一条不清楚时，用 content_list 找或者问一句。只动用户说的那几条的文件夹。`;
   return `${where}这段对话是为「${c.title}」（id ${c.id}，文件夹 ${folderOf(ctx, c).path}）开的：没说别的就是在说这一条。动手前先读它的 稿子.md；用 content_info 拿它的现状和我的定位。做出来的都放进这条内容的文件夹。`;
 }

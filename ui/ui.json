@@ -6,6 +6,7 @@
   "parts": [
     { "path": "/", "title": "内容列表" },
     { "path": "/part/chats", "title": "对话列表" },
+    { "path": "/favorites", "title": "收藏夹", "page": true, "icon": "sparkles" },
     { "path": "/library", "title": "资料库", "page": true, "icon": "book" },
     { "path": "/writing", "title": "写法", "page": true, "icon": "pen" },
     { "path": "/profile", "title": "我的定位", "page": true, "icon": "compass" }

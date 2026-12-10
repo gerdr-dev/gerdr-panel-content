@@ -6,6 +6,7 @@
 
 - **自己的屏幕**（新版 Gerdr）：跟 Code 模式一样，左边是列表，右边是标签页和分屏。列表上半是**内容**（一条一行，标着草稿 / 待发 / 已发，底下是资料库、写法、我的定位），下半是**对话**（和 Code 里的对话一样：Claude Code、Codex 都行）。点一条内容，它的页面在右边开成一个标签；点一个对话，对话开在右边。旧版 Gerdr 还是原来的「菜单 + 列表 + 页面」。
 - **一条内容**（`/c/<id>`）：它的文件夹（Gerdr 的 `ArtifactsFolder`：文件树、预览、Markdown 直接改、拖文件进来）和发布记录。「交给 AI」开一段为这条内容的对话，分屏开在它旁边。
+- **收藏夹**（`/favorites`）：看到的好作品（视频、文章、帖子）贴进顶上的框，收进收藏夹，同时开一段拆解对话。每条收藏有编号（`f3`）和一个按编号起名的文件夹（`~/Gerdr/<项目>/收藏/f3/`）：`原文.md` 是用户的原话和链接，AI 照 `skills/collect-analysis/` 拆解，写进 `拆解.md`（下下来的视频、关键帧也在这里），再用 `favorite_update` 写回名字、一句话总结和标签。点一条打开它的页面：文件夹，加「接着聊」。写内容的对话能用 `favorite_list` 找相关的拆解做参考。
 - **资料库**（`/library`）：几条内容共用的素材，一个共用文件夹。
 - **写法**（`/writing`）：通用偏好和每个平台怎么写（小红书、抖音、公众号……），用户自己的话。就是 `skills/content-studio/` 里的 `写作偏好.md` 和 `platforms/<平台>.md`：面板带默认的，用户改的、加的平台存在 `user/skills/` 盖过默认。AI 在对话里听到长期偏好时用 `writing_update` 记进去。
 - **我的定位**（`/profile`）：AI 写每条内容都照它。
@@ -34,6 +35,19 @@
 - 对话（`chats.start`，⌘T 和新对话页面用它）的工作目录是 `内容/`。「交给 AI」开的对话带标签 `content=<id>`，任务文件夹是那条内容的文件夹；再交给 AI 默认接着那段说。
 - AI 拿到的工具（`local/agent.ts`）：`content_create`、`content_info`、`content_list`、`content_update`、`content_add_post`、`writing_read`、`writing_update`；怎么做内容写在 `skills/content-studio/SKILL.md`。
 - `triggers/workers.json`：AI 做完一轮（不是用户自己在对话里说的那轮），这条内容标「AI 做完了」，面板按钮上加一个点。
+- `triggers/favorites.json`：收藏的拆解对话做完一轮，那条收藏标出来、按钮加点；它忘了写回状态时，「拆解中」收成「已拆解」。
+- AI 拿到的收藏工具：`favorite_update`（拆解对话写回名字、总结、标签、状态）、`favorite_list`（写内容时找参考）。
+
+## 收件口：从别处交过来
+
+`intakes/collect.json` 是这个面板的收件口「收藏并分析」：别的面板、秘书（Superagent）不用知道这个面板的内部，照收件口的说明判断该不该交过来，交过来就是一条收藏和一段拆解对话。
+
+```sh
+gerdr panel intakes                                   # 列出各面板的收件口，带说明
+gerdr panel intake default/content:collect "https://… 这个视频拍得好，帮我拆一下"
+```
+
+它调用 `favorites.intake`，输入 `{ text, files?, from? }`（`from` 写是谁交来的：面板、任务、对话），返回 `{ summary, id, folder, session }`。收藏夹页面的输入框调的也是它。
 
 ## 没做的
 

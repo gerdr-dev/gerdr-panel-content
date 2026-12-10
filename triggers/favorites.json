@@ -1,0 +1,1 @@
+{ "on": "gerdr/session.*", "fn": "favorites.onSession", "name": "拆解做完了标出来" }
