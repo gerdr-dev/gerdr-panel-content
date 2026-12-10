@@ -12,7 +12,7 @@
 
 ## 部件（拼自己的看板）
 
-`ui/ui.json` 的 `parts` 列出能放进组合面板的部件：`/` 内容列表、`/part/chats` 对话列表、`/library`、`/writing`、`/profile`。比如只用这两个列表、内容在上对话在下的看板（`gerdr panel new 写内容 --compose content`，再改它的 `ui/ui.json`）：
+`ui/ui.json` 的 `parts` 列出能放进组合面板的部件：`/` 内容列表、`/part/chats` 对话列表，和三个整页 `/library`、`/writing`、`/profile`（标了 `"page": true`，在侧栏里只是一个小入口，几个挤一行，点开在右边分屏打开）。比如只用这两个列表、内容在上对话在下的看板（`gerdr panel new 写内容 --compose content`，再改它的 `ui/ui.json`）：
 
 ```json
 "compose": { "base": "content", "list": false,
