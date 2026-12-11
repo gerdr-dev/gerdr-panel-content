@@ -6,8 +6,9 @@ import * as core from "@gerdr/core";
 // list's width) or in a split ("pane"); usePanelPane says which, null on its own screen. Then it
 // lays out by its own width, not the window's, and has no menu column (Gerdr's list is beside it).
 // Through the namespace: a Gerdr from before these hooks has neither, and a named import of a missing export would
-// stop the whole page from loading there. On such a Gerdr the page is always its own screen.
-type Place = { id: string; place: "pane" | "side" } | null;
+// stop the whole page from loading there. On such a Gerdr the page is always its own screen. inList: a block in Gerdr's
+// list's box (under its list), which keeps the list's margins round it: our lists draw none of their own there (flush).
+type Place = { id: string; place: "pane" | "side"; inList?: boolean } | null;
 const c = core as Record<string, unknown>;
 export const usePanelPane = (c.usePanelPane as (() => Place) | undefined) ?? (() => null);
 const useOpenPage = (c.useOpenPage as (() => ((path: string) => void) | null) | undefined) ?? (() => null);

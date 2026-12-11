@@ -12,8 +12,9 @@ export default function Home() {
   const wide = useWide();
   const where = usePanelPane();
   const [creating, setCreating] = useState(false);
-  // A composed panel's block is a list's width beside Gerdr's panes: the one-line list, a row opening on the right
-  if (where?.place === "side") return <Contents className="h-full" />;
+  // A composed panel's block is a list's width beside Gerdr's panes: the one-line list, a row opening on the right. Under
+  // Gerdr's list it is in the list's box, which keeps the margins (flush), so its rows line up with the list's
+  if (where?.place === "side") return <Contents className="h-full" flush={!!where.inList} />;
   if (!wide || where) return <ContentList className="h-full" />;
   return (
     <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">

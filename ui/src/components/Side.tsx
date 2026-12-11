@@ -145,7 +145,8 @@ export function Contents({
   return (
     <section className={clsx("flex flex-col", className)}>
       {titled && <Head label="内容" onAdd={() => setCreating(true)} addTitle="新建内容" />}
-      <div className={clsx("flex shrink-0 items-center gap-1 pt-1 pb-1", !flush && "px-2")}>
+      {/* In the list's box, with the + at its end the row ends 4px in, as a bot row and a block's header do, so the + is in their +s' column */}
+      <div className={clsx("flex shrink-0 items-center gap-1 pt-1 pb-1", flush ? !titled && !onCreating && "pr-1" : "px-2")}>
         <div className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-2 size-3 -translate-y-1/2 text-muted-foreground" />
           <input
