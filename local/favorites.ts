@@ -3,7 +3,7 @@
 // default/content:collect "…"`), and the 收藏夹 page's box calls it too. Each favourite has a number (f3) and a folder
 // by it; its conversation works in that folder and writes 拆解.md there (skills/collect-analysis).
 
-import { loadProfile, profileText, writeOutside } from "./_store";
+import { contentsRoot, loadProfile, profileText, writeOutside } from "./_store";
 import { FAV_STATUSES, favFolderOf, findFav, loadFavorites, updateFavorites, type FavFrom, type Favorite, type FavStatus } from "./_favorites";
 
 const now = () => Date.now();
@@ -48,12 +48,8 @@ function fromLine(from?: FavFrom) {
   return bits.length ? bits.join("，") : "";
 }
 
-/**
- * Keeps something and hands it to AI to take apart: { text, files?, from? } → { summary, id, folder, session }.
- * The text is what the user said (a link, a few words); `files` are pictures or files that came with it; `from` who
- * handed it over (the secretary's task, another panel).
- */
-export async function intake(input: { text?: string; files?: { path: string; name?: string }[]; from?: FavFrom; intake?: string; agent?: string }, ctx: Ctx) {
+/** Files a favourite: its entry (status analyzing) and 原文.md in its folder, with what the person said. */
+async function fileFavorite(ctx: Ctx, input: { text?: string; files?: { path: string; name?: string }[]; from?: FavFrom }) {
   const text = (input?.text ?? "").trim();
   const files = (input?.files ?? []).filter((f) => f?.path);
   if (!text && !files.length) throw new Error("贴一个链接，或者说一句要收藏什么");
@@ -98,6 +94,17 @@ export async function intake(input: { text?: string; files?: { path: string; nam
     ].join("\n"),
   );
   favFolderOf(ctx, x); // gives the folder its identity now that it exists
+  return { x, dir, url };
+}
+
+/**
+ * Keeps something and hands it to AI to take apart: { text, files?, from? } → { summary, id, folder, session }.
+ * The text is what the user said (a link, a few words); `files` are pictures or files that came with it; `from` who
+ * handed it over (the secretary's task, another panel).
+ */
+export async function intake(input: { text?: string; files?: { path: string; name?: string }[]; from?: FavFrom; intake?: string; agent?: string }, ctx: Ctx) {
+  const files = (input?.files ?? []).filter((f) => f?.path);
+  const { x, dir, url } = await fileFavorite(ctx, input);
   const prompt = [
     "收藏并拆解这份作品，照 collect-analysis 这个 skill 做。",
     "",
@@ -129,6 +136,38 @@ export async function intake(input: { text?: string; files?: { path: string; nam
     y.updatedAt = now();
   });
   return { summary: `收进了收藏夹 ${x.id}「${x.title}」，开了一段拆解对话`, id: x.id, folder: dir, session: s.id };
+}
+
+/**
+ * The bot's +: an empty conversation the person talks into, a chat like any other (model, mode, attachments). Its
+ * agent files what they send with favorite_add and takes it apart (agent.ts instructions). { intake } → { session }
+ */
+export async function open(input: { intake?: string }, ctx: Ctx) {
+  // Where the favourites' folders are (~/Gerdr/<project>/收藏/); before the first one, the contents' root
+  const any = loadFavorites(ctx).items[0];
+  const cwd = any ? favFolderOf(ctx, any).path.replace(/\/[^/]+\/?$/, "") : contentsRoot(ctx);
+  const agent = collectAgent(ctx);
+  const s = await ctx.sessions.start({
+    cwd,
+    workspace: "none",
+    prepareInBackground: true,
+    tags: { bot: input?.intake || collectKey(ctx), collect: "chat" },
+    ...(agent ? { agent } : {}),
+  });
+  return { session: s.id };
+}
+
+/** A favourite filed from a conversation (the favorite_add tool): linked to that conversation. → { id, folder, title } */
+export async function add(input: { text?: string; files?: { path: string; name?: string }[] }, ctx: Ctx) {
+  const { x, dir } = await fileFavorite(ctx, input);
+  const session = ctx.caller.session;
+  if (session)
+    updateFavorites(ctx, (f) => {
+      const y = findFav(f, x.id);
+      y.session = session;
+      y.sessions = [session];
+    });
+  return { id: x.id, folder: dir, title: x.title };
 }
 
 /** Every favourite, newest first, with its folder. */

@@ -4,7 +4,7 @@ import { contentOfSession, contentsRoot, find, folderOf, libraryDir, loadContent
 import { addPost, createBare, edit } from "./contents";
 import { list as writingList, read as writingRead, save as writingSave } from "./writing";
 import { FAV_STATUSES, favFolderOf, favoriteOfSession, findFav, loadFavorites } from "./_favorites";
-import { edit as favEdit } from "./favorites";
+import { add as favAdd, edit as favEdit } from "./favorites";
 
 export const tools = {
   writing_read: {
@@ -59,6 +59,17 @@ export const tools = {
         note: { type: "string" },
       },
       required: ["platform"],
+    },
+  },
+  favorite_add: {
+    description:
+      "File what the user sent into their favourites (收藏夹) before taking it apart: text is their words with the link as they wrote it; files are the paths of pictures or files that came with it. Returns its id and folder: work in that folder (拆解.md, downloads, key frames) and write back with favorite_update. One call per work they send.",
+    input: {
+      type: "object",
+      properties: {
+        text: { type: "string", description: "the user's words, with the link" },
+        files: { type: "array", items: { type: "object", properties: { path: { type: "string" }, name: { type: "string" } }, required: ["path"] } },
+      },
     },
   },
   favorite_update: {
@@ -128,6 +139,11 @@ function myFavorite(ctx: Ctx, id?: string) {
   return x;
 }
 
+export async function favorite_add(input: { text?: string; files?: { path: string; name?: string }[] }, ctx: Ctx) {
+  const x = await favAdd(input, ctx);
+  return { ...x, gerdrCard: { title: `收进了收藏夹：${x.title}`, body: `编号 ${x.id}，文件夹 ${x.folder}`, tone: "ok" } };
+}
+
 export function favorite_update(input: { id?: string; title?: string; summary?: string; tags?: string[]; status?: any }, ctx: Ctx) {
   const x = favEdit({ ...input, id: myFavorite(ctx, input.id).id }, ctx);
   return { ...x, gerdrCard: { title: `收藏夹：${x.title}`, body: x.summary ?? "", tone: "ok" } };
@@ -145,8 +161,13 @@ export function instructions(_: unknown, ctx: Ctx) {
   const root = contentsRoot(ctx);
   const where = `你是内容面板里的一段对话，工作目录是 ${root}：用户的每条内容（文章、图文、视频……）一个按编号起名的文件夹（c3/），里面的 稿子.md 是这条内容的要求。消息前面附的「正在看」（<gerdr-screen>）是用户发话时开着的那条内容和文件，「这篇」「这段」「这个文件」指的就是它。做法见 content-studio skill。`;
   const fav = favoriteOfSession(ctx, ctx.caller.session);
+  // Opened from the bot's + (favorites.open): the person talks here and sends things to keep
+  const chat = ctx.sessions.get(ctx.caller.session)?.tags?.collect === "chat";
+  const more = chat ? "用户在这段对话里再发来别的作品时，同样先 favorite_add 收进去，再照 collect-analysis 拆解。" : "";
   if (fav)
-    return `你是内容面板里拆解一条收藏的对话：收藏 ${fav.id}「${fav.title}」，文件夹 ${favFolderOf(ctx, fav).path}（你的工作目录），用户的原话和链接在里面的 原文.md，拆解写在 拆解.md。做法见 collect-analysis skill；拆解有了新结论就用 favorite_update 写回 title / summary / tags。`;
+    return `你是内容面板里拆解一条收藏的对话：收藏 ${fav.id}「${fav.title}」，文件夹 ${favFolderOf(ctx, fav).path}，用户的原话和链接在里面的 原文.md，拆解写在 拆解.md。做法见 collect-analysis skill；拆解有了新结论就用 favorite_update 写回 title / summary / tags，做完把 status 设成 done。${more}`;
+  if (chat)
+    return `你是内容面板「收藏并分析」bot 的对话：用户会发来随手看到的好作品（视频、文章、帖子的链接，一段话或截图）。每来一件，先用 favorite_add 收进收藏夹（text 是用户的原话连同链接，附件的路径放 files），拿到编号和文件夹后照 collect-analysis skill 拆解，拆解写进那个文件夹的 拆解.md，做完用 favorite_update 写回 title / summary / tags，status 设成 done（拿不到内容就设成 failed，summary 写清卡在哪）。我的定位（拆解里「对我有什么用」照它写）：${profileText(loadProfile(ctx))}。用户只是聊天、没给作品时，照常回答。`;
   const c = contentOfSession(ctx, ctx.caller.session);
   if (!c)
     return `${where}用户要新写一条就用 content_create 建（有了编号和文件夹再动手）；说的是已有的哪一条不清楚时，用 content_list 找或者问一句。只动用户说的那几条的文件夹。`;
