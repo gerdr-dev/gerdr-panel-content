@@ -4,11 +4,11 @@
   "screen": true,
   "chat": false,
   "parts": [
-    { "path": "/", "title": "内容列表" },
-    { "path": "/part/chats", "title": "对话列表" },
-    { "path": "/favorites", "title": "收藏夹", "page": true, "icon": "sparkles" },
-    { "path": "/library", "title": "资料库", "page": true, "icon": "book" },
-    { "path": "/writing", "title": "写法", "page": true, "icon": "pen" },
-    { "path": "/profile", "title": "我的定位", "page": true, "icon": "compass" }
+    { "path": "/", "title": "内容列表", "description": "你的每篇内容，草稿和发过的", "descriptions": { "en": "Your contents, drafts and published" } },
+    { "path": "/part/chats", "title": "对话列表", "description": "这个面板里和 AI 的对话", "descriptions": { "en": "Your conversations with this panel's AI" } },
+    { "path": "/favorites", "title": "收藏夹", "page": true, "icon": "sparkles", "description": "收着的好作品，交给 AI 拆解", "descriptions": { "en": "Good work you kept, taken apart by AI" } },
+    { "path": "/library", "title": "资料库", "page": true, "icon": "book", "description": "几篇内容共用的素材文件夹", "descriptions": { "en": "A shared folder of material for your contents" } },
+    { "path": "/writing", "title": "写法", "page": true, "icon": "pen", "description": "各平台怎么写，AI 写之前先读", "descriptions": { "en": "How each platform is written; AI reads it before writing" } },
+    { "path": "/profile", "title": "我的定位", "page": true, "icon": "compass", "description": "你是谁、写给谁、什么语气，AI 照这个写", "descriptions": { "en": "Who you are, who you write for, your tone: what AI writes from" } }
   ]
 }
