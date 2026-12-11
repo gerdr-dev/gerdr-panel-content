@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Bookmark, FolderOpen, PenLine, Plus, Search, Sparkles, UserRound } from "lucide-react";
 import clsx from "clsx";
-import { onShowSession, useSessions } from "@gerdr/core";
+import { onShowSession, useSession, useSessions, useUnread } from "@gerdr/core";
 import { project, run } from "../lib/gerdr";
 import { STATUS_LABEL, STATUS_TONE, useRun, type Content } from "../lib/data";
 import { useOpenPanelPage } from "../lib/place";
@@ -43,6 +43,9 @@ function useConversations() {
     const panes = rows.filter((r) => r.kind !== "page" && !(r.kind !== "session" && r.owner) && !(r.session && botIds.has(r.session)));
     const inPane = new Set(panes.map((r) => r.session).filter(Boolean));
     const since = Date.now() - FRESH_DAYS * 86400_000;
+    // Without a pane only what still needs the person: running, waiting, or (LooseChat) ended unread. A closed one
+    // leaves the list, as in Code (the person, 2026-12-11: 「关闭的意思就是关闭对话，期望就是不出现在对话列表里」);
+    // listing the last 14 days' ones kept every closed conversation there, so × did nothing visible
     const loose = mine
       .filter((s) => !inPane.has(s.id) && (s.status !== "idle" || (s.updatedAt ?? 0) > since))
       .sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0))
@@ -201,6 +204,14 @@ export function Contents({
   );
 }
 
+/** A conversation without a pane: listed while running, waiting or unread (see useConversations). */
+function LooseChat({ id }: { id: string }) {
+  const status = useSession(id)?.status;
+  const busy = status === "running" || status === "waiting";
+  const unread = useUnread(id);
+  return busy || unread ? <CodeRow session={id} /> : null;
+}
+
 /**
  * This panel's conversations, as Code's rows: the open ones, then the recent ones; + starts one in 内容/. `noAdd`: the
  * + is on the block's header, not under the list. `flush`: as Contents'.
@@ -218,7 +229,7 @@ export function Chats({ className, titled, noAdd, flush }: { className?: string;
           <CodeRow key={r.pane} pane={r.pane} />
         ))}
         {loose.map((id) => (
-          <CodeRow key={id} session={id} />
+          <LooseChat key={id} id={id} />
         ))}
         {!panes.length && !loose.length && <p className="px-2 py-2 text-[12px] text-muted-foreground">让 AI 写一篇、改一篇，或者几篇一起改。</p>}
         {!titled && !noAdd && (
