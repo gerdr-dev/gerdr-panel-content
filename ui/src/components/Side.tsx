@@ -5,7 +5,7 @@ import { onShowSession, useSessions } from "@gerdr/core";
 import { project, run } from "../lib/gerdr";
 import { STATUS_LABEL, STATUS_TONE, useRun, type Content } from "../lib/data";
 import { useOpenPanelPage } from "../lib/place";
-import { CodeRow, newCodeTab, Section, showInCodeView, Stack, useCodeDirs, useCodeNoun, useCodeOrder, useCodeOverview, useCodeRows, useCodeStart } from "../lib/code";
+import { BotGroups, CodeRow, newCodeTab, Section, showInCodeView, Stack, useCodeDirs, useCodeNoun, useCodeOrder, useCodeOverview, useCodeRows, useCodeStart } from "../lib/code";
 import { NewContent } from "./NewContent";
 
 // The panel's two lists, each a part of its own (ui.json "parts"), so a composed panel lays them out as the person
@@ -34,10 +34,13 @@ type Sess = { id: string; status: string; updatedAt?: number; tags?: Record<stri
 /** The conversations in list order: open panes first (as Code lists them), then this panel's recent ones without a pane. */
 function useConversations() {
   const rows = useCodeRows();
-  const mine = useSessions((s) => s.tags?.panel === project) as Sess[];
+  const mine = useSessions((s) => s.tags?.panel === project && !(BotGroups && s.tags?.bot)) as Sess[];
+  // A bot's conversations are listed under the bot (BotGroups), not again here
+  const ofBots = useSessions((s) => !!(BotGroups && s.tags?.bot)) as Sess[];
   return useMemo(() => {
+    const botIds = new Set(ofBots.map((s) => s.id));
     // A content's page is that content's row in Contents; a pane that belongs to a conversation goes with it
-    const panes = rows.filter((r) => r.kind !== "page" && !(r.kind !== "session" && r.owner));
+    const panes = rows.filter((r) => r.kind !== "page" && !(r.kind !== "session" && r.owner) && !(r.session && botIds.has(r.session)));
     const inPane = new Set(panes.map((r) => r.session).filter(Boolean));
     const since = Date.now() - FRESH_DAYS * 86400_000;
     const loose = mine
@@ -45,7 +48,7 @@ function useConversations() {
       .sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0))
       .map((s) => s.id);
     return { rows, panes, loose, order: [...panes.flatMap((r) => (r.session && r.kind === "session" ? [r.session] : [])), ...loose] };
-  }, [rows, mine]);
+  }, [rows, mine, ofBots]);
 }
 
 /**
@@ -209,6 +212,8 @@ export function Chats({ className, titled, noAdd, flush }: { className?: string;
     <section className={clsx("flex flex-col", className)}>
       {titled && <Head label="对话" onAdd={start} addTitle="新对话（⌘T）" />}
       <div className={clsx("min-h-0 flex-1 overflow-y-auto pt-1 pb-2", !flush && "px-2")}>
+        {/* The bots first, as the secretary heads the Superagent's list */}
+        {BotGroups && <BotGroups panel={project} />}
         {panes.map((r) => (
           <CodeRow key={r.pane} pane={r.pane} />
         ))}

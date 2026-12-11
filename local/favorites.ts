@@ -8,6 +8,9 @@ import { FAV_STATUSES, favFolderOf, findFav, loadFavorites, updateFavorites, typ
 
 const now = () => Date.now();
 
+/** This panel's intake for good work (intakes/collect.json), by its key: its conversations carry it as their bot tag. */
+const collectKey = (ctx: Ctx) => `${ctx.workspace.project}:collect`;
+
 /**
  * The agent (a Gerdr role, Settings → Agent / `gerdr agent create`) analyses run on: user/settings.json
  * `{ "collect": { "agent": "<role id>" } }`. A role carries its own prompt, skills and MCP servers, which is how the
@@ -115,7 +118,8 @@ export async function intake(input: { text?: string; files?: { path: string; nam
     title: x.title,
     artifactsDir: dir,
     workspace: "none",
-    tags: { favorite: x.id },
+    // bot=<intake key>: the bot's group in the list (core BotGroups) gathers its conversations
+    tags: { favorite: x.id, bot: input?.intake || collectKey(ctx) },
     ...(agent ? { agent } : {}),
   });
   updateFavorites(ctx, (f) => {
@@ -188,7 +192,7 @@ export async function chat(input: { id: string }, ctx: Ctx) {
   const x = findFav(loadFavorites(ctx), input.id);
   if (x.session && ctx.sessions.get(x.session)) return { session: x.session };
   const dir = favFolderOf(ctx, x).path;
-  const s = await ctx.sessions.start({ cwd: dir, title: x.title, artifactsDir: dir, workspace: "none", tags: { favorite: x.id } });
+  const s = await ctx.sessions.start({ cwd: dir, title: x.title, artifactsDir: dir, workspace: "none", tags: { favorite: x.id, bot: collectKey(ctx) } });
   updateFavorites(ctx, (f) => {
     const y = findFav(f, x.id);
     y.session = s.id;
