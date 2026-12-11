@@ -261,7 +261,9 @@ function AddButton({ title, onClick }: { title: string; onClick: () => void }) {
       onClick={onClick}
       title={title}
       aria-label={title}
-      className="flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+      // A bot row's + (Gerdr's BotGroup) and a block header's buttons: 20px, so the +s of 内容, 对话 and the bots under
+      // them stand in one column
+      className="flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground"
     >
       <Plus className="size-3.5" />
     </button>
