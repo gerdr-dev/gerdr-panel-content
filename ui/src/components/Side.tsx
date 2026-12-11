@@ -176,7 +176,8 @@ export function Contents({
       </div>
       {/* The pages every content shares. In a composed panel they are parts of their own too, put where the person wants */}
       {places && (
-        <div className={clsx("flex shrink-0 gap-0.5 pb-1.5", !flush && "px-2")}>
+        // Wrapping whole entries, never their names: in a narrow sidebar four in a row broke 收藏夹 onto two lines
+        <div className={clsx("flex shrink-0 flex-wrap gap-0.5 pb-1.5", !flush && "px-2")}>
           <Place icon={<Bookmark />} label="收藏夹" on={front === "/favorites" || !!front?.startsWith("/f/")} onClick={() => open("/favorites")} />
           <Place icon={<FolderOpen />} label="资料库" on={front === "/library"} onClick={() => open("/library")} />
           <Place icon={<PenLine />} label="写法" on={front === "/writing"} onClick={() => open("/writing")} />
@@ -257,12 +258,12 @@ function Place({ icon, label, on, onClick }: { icon: React.ReactElement<{ classN
     <button
       onClick={onClick}
       className={clsx(
-        "flex h-6 items-center gap-1 rounded-md px-1.5 text-[11px] text-muted-foreground hover:bg-accent/60 hover:text-foreground [&_svg]:size-3",
+        "flex h-6 min-w-0 items-center gap-1 whitespace-nowrap rounded-md px-1.5 text-[11px] text-muted-foreground hover:bg-accent/60 hover:text-foreground [&_svg]:size-3 [&_svg]:shrink-0",
         on && "bg-accent text-foreground",
       )}
     >
       {icon}
-      {label}
+      <span className="truncate">{label}</span>
     </button>
   );
 }
