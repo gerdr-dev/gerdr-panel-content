@@ -8,9 +8,7 @@ import { ago, FAV_LABEL, FAV_TONE, useRun, type Favorite } from "../lib/data";
 import { useOpenPanelPage } from "../lib/place";
 import { canHostCode, showInCodeView } from "../lib/code";
 
-// 收藏夹: good work the user came across. The box on top keeps one and hands it to AI to take apart (favorites.intake,
-// the same function the secretary and other panels reach through this panel's intake, intakes/collect.json); below,
-// what's kept, newest first. A row opens its page (/f/<id>): its folder with 拆解.md, and its conversation.
+// Each submission opens the saved favourite alongside its analysis conversation.
 export default function Favorites() {
   const open = useOpenPanelPage();
   const { data, error } = useRun<Favorite[]>("favorites.list");
@@ -21,7 +19,7 @@ export default function Favorites() {
     if (!t || busy) return;
     setBusy(true);
     try {
-      const r = await run<{ id: string; session?: string }>("favorites.intake", { text: t, from: { label: "收藏夹页面" } });
+      const r = await run<{ id: string; session?: string }>("favorites.analyze", { text: t, from: { label: "收藏夹页面" } });
       setText("");
       open(`/f/${r.id}`);
       if (r.session && canHostCode) showInCodeView(r.session, { beside: true });

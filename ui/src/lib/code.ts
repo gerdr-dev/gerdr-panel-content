@@ -31,7 +31,6 @@ type Core = {
   usePageTitle?: (title: string | undefined) => void;
   Stack?: (props: { id?: string; className?: string; children: ReactNode }) => ReactNode;
   Section?: (props: { id: string; title?: string; icon?: ReactNode; height?: number; folded?: boolean; actions?: ReactNode; children?: ReactNode }) => ReactNode;
-  BotGroups?: (props: { panel: string; className?: string }) => ReactNode;
 };
 const c = core as unknown as Core;
 
@@ -56,8 +55,3 @@ export const usePageTitle = c.usePageTitle ?? (() => {});
  */
 export const Stack = c.Stack;
 export const Section = c.Section;
-/**
- * This panel's bots (收藏并分析 and the person's own), each a group of its conversations as the Superagent's secretary
- * heads its own (a Gerdr from 2026-12-11 on). Undefined on an older one: nothing drawn.
- */
-export const BotGroups = c.BotGroups;

@@ -1,21 +1,12 @@
-// 收藏夹: good work the user came across, kept and taken apart by AI. `intake` is this panel's intake
-// (intakes/collect.json): the secretary or another panel hands things over through it (`gerdr panel intake
-// default/content:collect "…"`), and the 收藏夹 page's box calls it too. Each favourite has a number (f3) and a folder
-// by it; its conversation works in that folder and writes 拆解.md there (skills/collect-analysis).
+// Each favourite has its own folder and an ordinary panel conversation
+// that writes 拆解.md there (skills/collect-analysis).
 
-import { contentsRoot, loadProfile, profileText, writeOutside } from "./_store";
+import { loadProfile, profileText, writeOutside } from "./_store";
 import { FAV_STATUSES, favFolderOf, findFav, loadFavorites, updateFavorites, type FavFrom, type Favorite, type FavStatus } from "./_favorites";
 
 const now = () => Date.now();
 
-/** This panel's intake for good work (intakes/collect.json), by its key: its conversations carry it as their bot tag. */
-const collectKey = (ctx: Ctx) => `${ctx.workspace.project}:collect`;
-
-/**
- * The agent (a Gerdr role, Settings → Agent / `gerdr agent create`) analyses run on: user/settings.json
- * `{ "collect": { "agent": "<role id>" } }`. A role carries its own prompt, skills and MCP servers, which is how the
- * person gives this "bot" tools of its own; unset = Gerdr's default agent.
- */
+/** Analyses use collect.agent from user/settings.json or Gerdr's default agent. */
 function collectAgent(ctx: Ctx): string {
   if (!ctx.fs.stat("user/settings.json")) return "";
   try {
@@ -97,12 +88,8 @@ async function fileFavorite(ctx: Ctx, input: { text?: string; files?: { path: st
   return { x, dir, url };
 }
 
-/**
- * Keeps something and hands it to AI to take apart: { text, files?, from? } → { summary, id, folder, session }.
- * The text is what the user said (a link, a few words); `files` are pictures or files that came with it; `from` who
- * handed it over (the secretary's task, another panel).
- */
-export async function intake(input: { text?: string; files?: { path: string; name?: string }[]; from?: FavFrom; intake?: string; agent?: string }, ctx: Ctx) {
+/** Save a submission from the favourites page and start its analysis. */
+export async function analyze(input: { text?: string; files?: { path: string; name?: string }[]; from?: FavFrom; agent?: string }, ctx: Ctx) {
   const files = (input?.files ?? []).filter((f) => f?.path);
   const { x, dir, url } = await fileFavorite(ctx, input);
   const prompt = [
@@ -125,8 +112,7 @@ export async function intake(input: { text?: string; files?: { path: string; nam
     title: x.title,
     artifactsDir: dir,
     workspace: "none",
-    // bot=<intake key>: the bot's group in the list (core BotGroups) gathers its conversations
-    tags: { favorite: x.id, bot: input?.intake || collectKey(ctx) },
+    tags: { favorite: x.id },
     ...(agent ? { agent } : {}),
   });
   updateFavorites(ctx, (f) => {
@@ -136,25 +122,6 @@ export async function intake(input: { text?: string; files?: { path: string; nam
     y.updatedAt = now();
   });
   return { summary: `收进了收藏夹 ${x.id}「${x.title}」，开了一段拆解对话`, id: x.id, folder: dir, session: s.id };
-}
-
-/**
- * The bot's +: an empty conversation the person talks into, a chat like any other (model, mode, attachments). Its
- * agent files what they send with favorite_add and takes it apart (agent.ts instructions). { intake } → { session }
- */
-export async function open(input: { intake?: string }, ctx: Ctx) {
-  // Where the favourites' folders are (~/Gerdr/<project>/收藏/); before the first one, the contents' root
-  const any = loadFavorites(ctx).items[0];
-  const cwd = any ? favFolderOf(ctx, any).path.replace(/\/[^/]+\/?$/, "") : contentsRoot(ctx);
-  const agent = collectAgent(ctx);
-  const s = await ctx.sessions.start({
-    cwd,
-    workspace: "none",
-    prepareInBackground: true,
-    tags: { bot: input?.intake || collectKey(ctx), collect: "chat" },
-    ...(agent ? { agent } : {}),
-  });
-  return { session: s.id };
 }
 
 /** A favourite filed from a conversation (the favorite_add tool): linked to that conversation. → { id, folder, title } */
@@ -231,7 +198,7 @@ export async function chat(input: { id: string }, ctx: Ctx) {
   const x = findFav(loadFavorites(ctx), input.id);
   if (x.session && ctx.sessions.get(x.session)) return { session: x.session };
   const dir = favFolderOf(ctx, x).path;
-  const s = await ctx.sessions.start({ cwd: dir, title: x.title, artifactsDir: dir, workspace: "none", tags: { favorite: x.id, bot: collectKey(ctx) } });
+  const s = await ctx.sessions.start({ cwd: dir, title: x.title, artifactsDir: dir, workspace: "none", tags: { favorite: x.id } });
   updateFavorites(ctx, (f) => {
     const y = findFav(f, x.id);
     y.session = s.id;

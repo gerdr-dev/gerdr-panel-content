@@ -58,7 +58,7 @@ export function findFav(f: FavFile, id: string): Favorite {
 export function favoriteOfSession(ctx: Ctx, session: string): Favorite | undefined {
   if (!session) return undefined;
   const items = loadFavorites(ctx).items;
-  // By its tag too: its agent may start (and ask for instructions) before intake has stored the session's id
+  // By its tag too: its agent may start (and ask for instructions) before the page has stored the session's id
   const tag = ctx.sessions.get(session)?.tags?.favorite;
   return items.find((x) => x.session === session || x.sessions?.includes(session) || (tag && x.id === tag));
 }

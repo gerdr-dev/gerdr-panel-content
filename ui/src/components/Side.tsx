@@ -5,7 +5,7 @@ import { onShowSession, useSession, useSessions, useUnread } from "@gerdr/core";
 import { project, run } from "../lib/gerdr";
 import { STATUS_LABEL, STATUS_TONE, useRun, type Content } from "../lib/data";
 import { useOpenPanelPage } from "../lib/place";
-import { BotGroups, CodeRow, newCodeTab, Section, showInCodeView, Stack, useCodeDirs, useCodeNoun, useCodeOrder, useCodeOverview, useCodeRows, useCodeStart } from "../lib/code";
+import { CodeRow, newCodeTab, Section, showInCodeView, Stack, useCodeDirs, useCodeNoun, useCodeOrder, useCodeOverview, useCodeRows, useCodeStart } from "../lib/code";
 import { NewContent } from "./NewContent";
 
 // The panel's two lists, each a part of its own (ui.json "parts"), so a composed panel lays them out as the person
@@ -34,13 +34,10 @@ type Sess = { id: string; status: string; updatedAt?: number; tags?: Record<stri
 /** The conversations in list order: open panes first (as Code lists them), then this panel's recent ones without a pane. */
 function useConversations() {
   const rows = useCodeRows();
-  const mine = useSessions((s) => s.tags?.panel === project && !(BotGroups && s.tags?.bot)) as Sess[];
-  // A bot's conversations are listed under the bot (BotGroups), not again here
-  const ofBots = useSessions((s) => !!(BotGroups && s.tags?.bot)) as Sess[];
+  const mine = useSessions((s) => s.tags?.panel === project) as Sess[];
   return useMemo(() => {
-    const botIds = new Set(ofBots.map((s) => s.id));
     // A content's page is that content's row in Contents; a pane that belongs to a conversation goes with it
-    const panes = rows.filter((r) => r.kind !== "page" && !(r.kind !== "session" && r.owner) && !(r.session && botIds.has(r.session)));
+    const panes = rows.filter((r) => r.kind !== "page" && !(r.kind !== "session" && r.owner));
     const inPane = new Set(panes.map((r) => r.session).filter(Boolean));
     const since = Date.now() - FRESH_DAYS * 86400_000;
     // Without a pane only what still needs the person: running, waiting, or (LooseChat) ended unread. A closed one
@@ -51,7 +48,7 @@ function useConversations() {
       .sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0))
       .map((s) => s.id);
     return { rows, panes, loose, order: [...panes.flatMap((r) => (r.session && r.kind === "session" ? [r.session] : [])), ...loose] };
-  }, [rows, mine, ofBots]);
+  }, [rows, mine]);
 }
 
 /**
@@ -145,7 +142,7 @@ export function Contents({
   return (
     <section className={clsx("flex flex-col", className)}>
       {titled && <Head label="内容" onAdd={() => setCreating(true)} addTitle="新建内容" />}
-      {/* In the list's box, with the + at its end the row ends 4px in, as a bot row and a block's header do, so the + is in their +s' column */}
+      {/* In the list's box, with the + at its end the row ends 4px in, to align with the block header */}
       <div className={clsx("flex shrink-0 items-center gap-1 pt-1 pb-1", flush ? !titled && !onCreating && "pr-1" : "px-2")}>
         <div className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-2 size-3 -translate-y-1/2 text-muted-foreground" />
@@ -224,8 +221,6 @@ export function Chats({ className, titled, noAdd, flush }: { className?: string;
     <section className={clsx("flex flex-col", className)}>
       {titled && <Head label="对话" onAdd={start} addTitle="新对话（⌘T）" />}
       <div className={clsx("min-h-0 flex-1 overflow-y-auto pt-1 pb-2", !flush && "px-2")}>
-        {/* The bots first, as the secretary heads the Superagent's list */}
-        {BotGroups && <BotGroups panel={project} />}
         {panes.map((r) => (
           <CodeRow key={r.pane} pane={r.pane} />
         ))}
@@ -262,8 +257,6 @@ function AddButton({ title, onClick }: { title: string; onClick: () => void }) {
       onClick={onClick}
       title={title}
       aria-label={title}
-      // A bot row's + (Gerdr's BotGroup) and a block header's buttons: 20px, so the +s of 内容, 对话 and the bots under
-      // them stand in one column
       className="flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground"
     >
       <Plus className="size-3.5" />

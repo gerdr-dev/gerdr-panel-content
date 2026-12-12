@@ -36,20 +36,9 @@
 - AI 拿到的工具（`local/agent.ts`）：`content_create`、`content_info`、`content_list`、`content_update`、`content_add_post`、`writing_read`、`writing_update`；怎么做内容写在 `skills/content-studio/SKILL.md`。
 - `triggers/workers.json`：AI 做完一轮（不是用户自己在对话里说的那轮），这条内容标「AI 做完了」，面板按钮上加一个点。
 - `triggers/favorites.json`：收藏的拆解对话做完一轮，那条收藏标出来、按钮加点；它忘了写回状态时，「拆解中」收成「已拆解」。
-- AI 拿到的收藏工具：`favorite_update`（拆解对话写回名字、总结、标签、状态）、`favorite_list`（写内容时找参考）。
-
-## 收件口：从别处交过来
-
-`intakes/collect.json` 是这个面板的收件口「收藏并分析」：别的面板、秘书（Superagent）不用知道这个面板的内部，照收件口的说明判断该不该交过来，交过来就是一条收藏和一段拆解对话。
-
-```sh
-gerdr panel intakes                                   # 列出各面板的收件口，带说明
-gerdr panel intake default/content:collect "https://… 这个视频拍得好，帮我拆一下"
-```
-
-它调用 `favorites.intake`，输入 `{ text, files?, from? }`（`from` 写是谁交来的：面板、任务、对话），返回 `{ summary, id, folder, session }`。收藏夹页面的输入框调的也是它。
-
-拆解用哪个 agent：`user/settings.json` 里写 `{ "collect": { "agent": "<角色 id>" } }`（角色在 Gerdr 设置 → Agent 里建，或 `gerdr agent create`，带自己的 prompt、skill、MCP）；不写就用 Gerdr 的默认 agent。
+- 收藏夹页面通过 `favorites.analyze` 保存作品，打开普通面板对话来拆解。历史收藏仍可点「接着聊」。
+- AI 拿到的收藏工具包括 `favorite_add`（在对话里收藏）、`favorite_update`（写回名字、总结、标签和状态）和 `favorite_list`（写内容时找参考）。
+- 可以在 `user/settings.json` 里设置 `{ "collect": { "agent": "<角色 id>" } }`，选择新收藏的拆解 Agent。留空时使用 Gerdr 默认 Agent。
 
 ## 没做的
 
