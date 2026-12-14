@@ -54,6 +54,12 @@ import { PageMenu } from "./PageMenu";
 
 // ---- Markdown written as people write it (from core MdEditor.tsx: keep the two in step) ----
 
+/**
+ * The page as Markdown. A link that is its own URL goes back bare, as it was typed: the link mark only knows how to wrap
+ * ([url](url)), its text never reaches it (marks render as an opening and a closing, tiptap/markdown).
+ */
+const toMarkdown = (editor: { getMarkdown: () => string }) => editor.getMarkdown().replace(/\[(https?:\/\/[^\]\s]+)\]\(\1\)/g, "$1");
+
 type Json = { type?: string; attrs?: Record<string, unknown>; content?: Json[] };
 type Helpers = { renderChildren: (nodes: Json | Json[], separator?: string) => string };
 
@@ -481,14 +487,6 @@ export default function NoteEditor({
           }
           return h.applyMark("link", h.parseInline(token.tokens || []), { href: token.href, title: token.title || null });
         },
-        // A link that is its own URL is written back bare, as it was typed (not [url](url))
-        renderMarkdown: (node: Json, h: Helpers) => {
-          const href = String((node.attrs as { href?: string })?.href ?? "");
-          const title = (node.attrs as { title?: string })?.title;
-          const text = h.renderChildren(node as never);
-          if (!title && text === href) return href;
-          return title ? `[${text}](${href} "${title}")` : `[${text}](${href})`;
-        },
       } as never).configure({ openOnClick: false, autolink: true }),
       PageRef,
       Markdown.configure({ markedOptions: { gfm: true } }),
@@ -538,7 +536,7 @@ export default function NoteEditor({
     content: value,
     contentType: "markdown",
     shouldRerenderOnTransaction: true,
-    onUpdate: ({ editor }) => change.current(editor.getMarkdown()),
+    onUpdate: ({ editor }) => change.current(toMarkdown(editor)),
     editorProps: {
       // The browser makes a copied link's address absolute (n7.md → http://<this host>/n7.md): back to the page's own
       // relative link, so 复制链接 pastes as a link between notes
@@ -591,7 +589,7 @@ export default function NoteEditor({
   editorRef.current = editor;
   useEffect(() => {
     if (!editor) return;
-    change.current(editor.getMarkdown());
+    change.current(toMarkdown(editor));
     onReady?.({ editor, focusStart: () => editor.chain().focus("start").run() });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editor]);

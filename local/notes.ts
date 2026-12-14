@@ -148,7 +148,7 @@ function home(ctx: Ctx, metas: NoteMeta[], title: string, icon: string, descript
  * its top-level page (「作品」, 「收藏」), made then too. The person moves them anywhere after
  * (2026-12-14: 新建的作品默认放进顶层「作品」页; 收藏也一样放进「收藏」页).
  */
-function pageOf(ctx: Ctx, key: "content" | "favorite", x: { id: string; title: string; summary?: string }) {
+function pageOf(ctx: Ctx, key: "content" | "favorite", x: { id: string; title: string; summary?: string; tags?: string[] }) {
   const metas = all(ctx).map((n) => n.meta);
   const found = metas.find((m) => m[key] === x.id);
   if (found) return found.id;
@@ -160,7 +160,7 @@ function pageOf(ctx: Ctx, key: "content" | "favorite", x: { id: string; title: s
       : favoritesHome(ctx);
   // Named by the record's number (c3.md, f3.md): two lists drawn at once (the tree and a page) both making the missing
   // pages wrote two copies of each under n-numbers; under one name the second write lands on the first
-  return save({ id: x.id, title: x.title, parent, [key]: x.id, ...(x.summary ? { description: x.summary } : {}) }, ctx).id;
+  return save({ id: x.id, title: x.title, parent, [key]: x.id, ...(x.summary ? { description: x.summary } : {}), ...(x.tags?.length ? { tags: x.tags } : {}) }, ctx).id;
 }
 
 /** The top-level 「收藏」 page, made when missing. */
@@ -168,7 +168,7 @@ export const favoritesHome = (ctx: Ctx) =>
   home(ctx, all(ctx).map((n) => n.meta), "收藏", "🔖", "看到的好作品，AI 拆解它为什么好、哪些手法能借鉴；写东西时 AI 也来这里找参考", "favorites");
 
 export const pageForContent = (ctx: Ctx, c: { id: string; title: string }) => pageOf(ctx, "content", c);
-export const pageForFavorite = (ctx: Ctx, x: { id: string; title: string; summary?: string }) => pageOf(ctx, "favorite", x);
+export const pageForFavorite = (ctx: Ctx, x: { id: string; title: string; summary?: string; tags?: string[] }) => pageOf(ctx, "favorite", x);
 
 /** Every content / favourite gets its page (the ones made before they were pages, or by hand in the JSON). */
 function pagesForRecords(ctx: Ctx) {
