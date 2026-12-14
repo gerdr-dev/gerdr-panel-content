@@ -467,10 +467,27 @@ export default function NoteEditor({
       // page block (PageRef)
       Link.extend({
         inclusive: () => false,
-        parseMarkdown: (token: { href: string; title?: string; text?: string; tokens?: unknown[] }, h: Helpers) => {
+        parseMarkdown: (token: { href: string; title?: string; text?: string; raw?: string; tokens?: unknown[] }, h: Helpers) => {
           const id = noteOfHref(token.href);
           if (id) return pageRef({ id, title: token.text ?? "" });
+          // A bare URL (GFM autolink) runs on to the next space, so "https://gerdr.dev；Creght 等" took the Chinese after
+          // it into the link and saving wrote it back as [https://gerdr.dev；Creght](…): the link ends at the last ASCII
+          // character, the rest stays text
+          if (token.raw && token.raw === token.text && /^https?:\/\//.test(token.raw)) {
+            const url = /^https?:\/\/[!-~]+/.exec(token.raw)![0];
+            const rest = token.raw.slice(url.length);
+            const link = { type: "text", text: url, marks: [{ type: "link", attrs: { href: url, title: null } }] };
+            return (rest ? [link, { type: "text", text: rest }] : [link]) as never;
+          }
           return h.applyMark("link", h.parseInline(token.tokens || []), { href: token.href, title: token.title || null });
+        },
+        // A link that is its own URL is written back bare, as it was typed (not [url](url))
+        renderMarkdown: (node: Json, h: Helpers) => {
+          const href = String((node.attrs as { href?: string })?.href ?? "");
+          const title = (node.attrs as { title?: string })?.title;
+          const text = h.renderChildren(node as never);
+          if (!title && text === href) return href;
+          return title ? `[${text}](${href} "${title}")` : `[${text}](${href})`;
         },
       } as never).configure({ openOnClick: false, autolink: true }),
       PageRef,

@@ -139,8 +139,8 @@ function sortSiblings(list: NoteMeta[]) {
 }
 
 /** A top-level page found by title, made when missing. */
-function home(ctx: Ctx, metas: NoteMeta[], title: string, icon: string, description: string) {
-  return metas.find((m) => !m.parent && m.title === title)?.id ?? save({ title, icon, description }, ctx).id;
+function home(ctx: Ctx, metas: NoteMeta[], title: string, icon: string, description: string, id?: string) {
+  return metas.find((m) => !m.parent && m.title === title)?.id ?? save({ id, title, icon, description }, ctx).id;
 }
 
 /**
@@ -158,12 +158,14 @@ function pageOf(ctx: Ctx, key: "content" | "favorite", x: { id: string; title: s
     : key === "content"
       ? home(ctx, metas, "作品", "📦", "我做的每一篇内容：状态、稿子和图、发布记录都在各自那页")
       : favoritesHome(ctx);
-  return save({ title: x.title, parent, [key]: x.id, ...(x.summary ? { description: x.summary } : {}) }, ctx).id;
+  // Named by the record's number (c3.md, f3.md): two lists drawn at once (the tree and a page) both making the missing
+  // pages wrote two copies of each under n-numbers; under one name the second write lands on the first
+  return save({ id: x.id, title: x.title, parent, [key]: x.id, ...(x.summary ? { description: x.summary } : {}) }, ctx).id;
 }
 
 /** The top-level 「收藏」 page, made when missing. */
 export const favoritesHome = (ctx: Ctx) =>
-  home(ctx, all(ctx).map((n) => n.meta), "收藏", "🔖", "看到的好作品，AI 拆解它为什么好、哪些手法能借鉴；写东西时 AI 也来这里找参考");
+  home(ctx, all(ctx).map((n) => n.meta), "收藏", "🔖", "看到的好作品，AI 拆解它为什么好、哪些手法能借鉴；写东西时 AI 也来这里找参考", "favorites");
 
 export const pageForContent = (ctx: Ctx, c: { id: string; title: string }) => pageOf(ctx, "content", c);
 export const pageForFavorite = (ctx: Ctx, x: { id: string; title: string; summary?: string }) => pageOf(ctx, "favorite", x);
@@ -188,7 +190,8 @@ export function profilePage(ctx: Ctx): string {
   const p = loadProfile(ctx);
   const filled = PROFILE_FIELDS.filter((f) => p[f.key]?.trim());
   const body = (filled.length ? filled : PROFILE_FIELDS).map((f) => `## ${f.label}\n\n${p[f.key]?.trim() || ""}\n`).join("\n");
-  return save({ title: "我的定位", icon: "🎯", kind: "profile", description: "你是谁、写给谁、什么语气、不写什么：AI 写每一条内容都照这页", body }, ctx).id;
+  // One fixed name (profile.md), so two lists drawn at once can't make two of it (they did, under n-numbers)
+  return save({ id: "profile", title: "我的定位", icon: "🎯", kind: "profile", description: "你是谁、写给谁、什么语气、不写什么：AI 写每一条内容都照这页", body }, ctx).id;
 }
 
 /** The 我的定位 page's id (made when missing): what /profile opens. */
