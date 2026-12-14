@@ -59,7 +59,7 @@ export default function Notes() {
             <>
               <Block title="最近打开">
                 {recent.map((o) => (
-                  <PathRow key={o.id} n={byId.get(o.id)!} byId={byId} sub={byId.get(o.id)!.description} right={`${ago(o.at)}打开`} onOpen={() => open(notePath(o.id))} />
+                  <PathRow key={o.id} n={byId.get(o.id)!} byId={byId} right={`${ago(o.at)}打开`} onOpen={() => open(notePath(o.id))} />
                 ))}
                 {!recent.length && <p className="px-2 py-3 text-[13px] text-muted-foreground">打开过的页面会出现在这里。</p>}
               </Block>
@@ -90,7 +90,7 @@ const Icon = ({ n, size = "size-4" }: { n: NoteMeta; size?: string }) =>
 function PathRow({ n, byId, sub, right, onOpen }: { n: NoteMeta; byId: Map<string, NoteMeta>; sub?: string; right: string; onOpen: () => void }) {
   const up = ancestors(byId, n.id);
   return (
-    <button onClick={onOpen} className="flex w-full items-start gap-2.5 rounded-md px-2 py-2 text-left hover:bg-accent/60">
+    <button onClick={onOpen} className="flex w-full items-start gap-2.5 rounded-md px-2 py-1.5 text-left hover:bg-accent/60">
       <span className="mt-0.5">
         <Icon n={n} />
       </span>
@@ -104,7 +104,6 @@ function PathRow({ n, byId, sub, right, onOpen }: { n: NoteMeta; byId: Map<strin
             </span>
           ))}
           <span className={clsx("truncate font-medium", !n.title && "text-muted-foreground")}>{untitled(n)}</span>
-          {n.type && <span className="ml-1 shrink-0 rounded-sm bg-accent px-1.5 py-px text-[11px] text-muted-foreground">{n.type}</span>}
         </span>
         {sub && <span className="mt-0.5 block truncate text-[12px] text-muted-foreground">{sub}</span>}
       </span>
@@ -146,7 +145,6 @@ function Dir({ kids, onOpen }: { kids: Map<string, NoteMeta[]>; onOpen: (id: str
               <Icon n={n} />
               <span className={clsx("shrink-0 truncate text-[14px]", !n.title && "text-muted-foreground")}>{untitled(n)}</span>
               {sub.length > 0 && <span className="shrink-0 text-[11px] text-muted-foreground">{sub.length}</span>}
-              {n.description && <span className="min-w-0 truncate text-[12px] text-muted-foreground/80">{n.description}</span>}
             </button>
           </div>
           {open && <div className="ml-3 border-l pl-3">{level(n.id)}</div>}
