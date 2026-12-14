@@ -76,7 +76,7 @@ export function CodeHooks() {
 // Through the namespace: a Gerdr without it would stop the page from loading on a named import
 const useSearchItems = ((core as Record<string, unknown>).useSearchItems as ((items: unknown[], o?: { heading?: string }) => void) | undefined) ?? (() => {});
 
-/** Every note page in ⌘K, under 笔记. */
+/** Every page of the 内容 tree in ⌘K, under 内容. */
 function useNoteSearch() {
   const { list, byId } = useNotes();
   const open = useOpenPanelPage();
@@ -89,7 +89,7 @@ function useNoteSearch() {
       icon: n.icon ? <span className="w-4 text-center">{n.icon}</span> : <FileText className="size-4" />,
       onSelect: () => open(notePath(n.id)),
     })),
-    { heading: "笔记" },
+    { heading: "内容" },
   );
 }
 
@@ -103,37 +103,62 @@ export function Side() {
   const start = useStartChat();
   const openPage = useOpenPanelPage();
   const newNote = async () => openPage(notePath((await runFn<{ id: string }>("notes.save", { title: "" })).id));
+  const made = (c: Content & { session?: string }) => {
+    openPage(notePath(c.page));
+    if (c.session) showInCodeView(c.session, { beside: true });
+  };
+  const dialog = creating && <NewContent whole onClose={() => setCreating(false)} onMade={made} />;
   if (!Stack || !Section)
     return (
       <div className="flex h-full min-h-0 flex-col">
-        <Contents className="min-h-0 flex-1 basis-0" titled flush />
-        <NoteTree className="min-h-0 flex-1 basis-0 border-t pt-1" flush />
+        <ContentTree className="min-h-0 flex-1 basis-0 pt-1" flush />
         <Chats className="min-h-0 flex-1 basis-0 border-t" titled flush />
+        {dialog}
       </div>
     );
   return (
     <Stack id="side">
-      <Section id="contents" title="内容" actions={<AddButton title="新建内容" onClick={() => setCreating(true)} />}>
-        <Contents className="absolute inset-0" places flush creating={creating} onCreating={setCreating} />
-      </Section>
       <Section
         id="notes"
-        title="笔记"
+        title="内容"
         actions={
           <span className="flex items-center gap-0.5">
-            <IconButton title="所有笔记" onClick={() => openPage("/notes")}>
+            <IconButton title="总览" onClick={() => openPage("/notes")}>
               <LayoutList className="size-3.5" />
+            </IconButton>
+            <IconButton title="新作品（可以直接交给 AI 写）" onClick={() => setCreating(true)}>
+              <Sparkles className="size-3.5" />
             </IconButton>
             <AddButton title="新建一页" onClick={newNote} />
           </span>
         }
       >
-        <NoteTree className="absolute inset-0" flush />
+        <ContentTree className="absolute inset-0" flush />
       </Section>
       <Section id="chats" title="对话" actions={<AddButton title="新对话（⌘T）" onClick={start} />}>
         <Chats className="absolute inset-0" noAdd flush />
       </Section>
+      {dialog}
     </Stack>
+  );
+}
+
+/**
+ * The 内容 tree (every page: works, 写法, notes) with the pages every content shares under it (收藏夹, 资料库, 我的定位;
+ * 写法 is a page of the tree now). The person, 2026-12-14: 「我的所有内容也要放在这里面…也不应该单独存在一个内容」.
+ */
+export function ContentTree({ className, flush }: { className?: string; flush?: boolean }) {
+  const open = useOpenPanelPage();
+  const front = useCodeRows().find((r) => r.kind === "page" && r.current)?.page?.path;
+  return (
+    <div className={clsx("flex flex-col", className)}>
+      <NoteTree className="min-h-0 flex-1" flush={flush} />
+      <div className={clsx("flex shrink-0 flex-wrap gap-0.5 border-t pt-1 pb-1.5", !flush && "px-2")}>
+        <Place icon={<Bookmark />} label="收藏夹" on={front === "/favorites" || !!front?.startsWith("/f/")} onClick={() => open("/favorites")} />
+        <Place icon={<FolderOpen />} label="资料库" on={front === "/library"} onClick={() => open("/library")} />
+        <Place icon={<UserRound />} label="我的定位" on={front === "/profile"} onClick={() => open("/profile")} />
+      </div>
+    </div>
   );
 }
 
@@ -235,7 +260,7 @@ export function Contents({
           whole
           onClose={() => setCreating(false)}
           onMade={(c) => {
-            open(`/c/${c.id}`);
+            open(notePath(c.page));
             if (c.session) showInCodeView(c.session, { beside: true });
           }}
         />

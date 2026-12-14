@@ -21,6 +21,8 @@ export type Content = {
   createdAt: number;
   updatedAt: number;
   folder: string;
+  /** Its page in the 内容 tree (n19). */
+  page: string;
 };
 export type Preset = { id: string; label: string; note: string; mode: "here" | "new" };
 

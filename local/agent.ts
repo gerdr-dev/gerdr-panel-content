@@ -9,7 +9,7 @@ import { get as noteGet, list as noteList, save as noteSave, search as noteSearc
 export const tools = {
   note_search: {
     description:
-      "Search the user's notes (笔记: how they write for each platform, how they take pieces apart, operations / video notes per product, ideas, what earlier work taught). Every word of q must match the title, description, tags, type or text; type / tag narrow it; no q lists the newest. Returns each page's id, title, type, tags, description, a snippet and its file path. Search before writing or deciding something the user may have a way for.",
+      "Search the user's notes (the pages of the panel's 内容 tree, which also holds a page per piece of work: how they write for each platform, how they take pieces apart, operations / video notes per product, ideas, what earlier work taught). Every word of q must match the title, description, tags, type or text; type / tag narrow it; no q lists the newest. Returns each page's id, title, type, tags, description, a snippet and its file path. Search before writing or deciding something the user may have a way for.",
     input: {
       type: "object",
       properties: { q: { type: "string" }, type: { type: "string", description: "写法 / 拆解 / 运营 / 视频 / 灵感 …" }, tag: { type: "string" }, limit: { type: "number" } },

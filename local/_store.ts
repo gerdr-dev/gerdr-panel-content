@@ -95,6 +95,22 @@ export function contentOfSession(ctx: Ctx, session: string): Content | undefined
   return loadContents(ctx).items.find((c) => c.session === session || c.sessions?.includes(session));
 }
 
+/**
+ * Takes a content away: its folder to the Trash, its conversations closed, its record gone. Its page (笔记 page with
+ * `content`) is the caller's to remove: notes.remove calls this for a page that is a content, contents.remove the reverse.
+ */
+export async function dropContent(ctx: Ctx, id: string) {
+  const c = loadContents(ctx).items.find((x) => x.id === id);
+  if (!c) return;
+  const f = folderOf(ctx, c);
+  if (f.exists) {
+    const r = await ctx.exec("osascript", ["-e", `tell application "Finder" to delete (POSIX file ${JSON.stringify(f.path)} as alias)`]);
+    if (r.code !== 0) throw new Error(`没能把文件夹移到废纸篓：${r.stderr.trim()}。请在 Finder 里删掉 ${f.path} 再试`);
+  }
+  for (const s of c.sessions ?? []) await ctx.sessions.close(s).catch(() => {});
+  updateContents(ctx, (f) => (f.items = f.items.filter((x) => x.id !== id)));
+}
+
 export const loadProfile = (ctx: Ctx) => readJSON<Profile>(ctx, FILES.profile, {});
 export const saveProfile = (ctx: Ctx, p: Profile) => writeJSON(ctx, FILES.profile, p);
 

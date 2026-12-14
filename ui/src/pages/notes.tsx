@@ -1,4 +1,4 @@
-// 所有笔记: 最近打开 on top (the pages opened lately on this device, each with the pages above it, so where it sits is
+// 内容's overview: 最近打开 on top (the pages opened lately on this device, each with the pages above it, so where it sits is
 // plain), the whole tree below as a table of contents (目录). Typing in the search box shows the matching pages
 // instead (title, description, tags and text), each with its place in the tree too.
 
@@ -29,7 +29,7 @@ export default function Notes() {
     <div className="h-full overflow-y-auto">
       <div className="mx-auto w-full max-w-[860px] px-10 pt-10 pb-24 max-sm:px-4">
         <div className="flex items-center gap-3">
-          <h1 className="flex-1 text-[28px] font-bold">笔记</h1>
+          <h1 className="flex-1 text-[28px] font-bold">内容</h1>
           <button onClick={create} className="flex h-8 items-center gap-1 rounded-md bg-primary px-3 text-[13px] text-primary-foreground hover:opacity-90">
             <Plus className="size-3.5" />
             新建
@@ -45,14 +45,14 @@ export default function Notes() {
           />
         </div>
 
-        {loaded && !list.length && <p className="py-10 text-center text-[13px] text-muted-foreground">还没有笔记。点「新建」写第一页，或者在对话里让 AI 记下来。</p>}
+        {loaded && !list.length && <p className="py-10 text-center text-[13px] text-muted-foreground">还没有页面。点「新建」写第一页，或者在对话里让 AI 写一篇、记一笔。</p>}
 
         {searching ? (
           <Block title={hits ? `${hits.length} 页` : "搜索中…"}>
             {hits?.map((n) => (
               <PathRow key={n.id} n={n} byId={byId} sub={n.snippet ?? n.description} right={ago(n.updated)} onOpen={() => open(notePath(n.id))} />
             ))}
-            {hits && !hits.length && <p className="px-2 py-3 text-[13px] text-muted-foreground">没有符合的笔记</p>}
+            {hits && !hits.length && <p className="px-2 py-3 text-[13px] text-muted-foreground">没有符合的页面</p>}
           </Block>
         ) : (
           list.length > 0 && (

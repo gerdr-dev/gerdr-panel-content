@@ -12,6 +12,8 @@ export type NoteMeta = {
   type?: string;
   tags?: string[];
   description?: string;
+  /** This page is a content (c3): its status, folder, conversation and publish records come from contents.get. */
+  content?: string;
   by?: "me" | "ai";
   created: number;
   updated: number;

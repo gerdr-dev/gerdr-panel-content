@@ -29,7 +29,7 @@ export function Handoff({ content, onClose, onSent }: { content: Content; onClos
       if (mode === "new") {
         const c = await run<Content & { session: string }>("contents.derive", { id: content.id, note });
         onClose();
-        nav(`/c/${c.id}`);
+        nav(`/n/${c.page}`);
       } else {
         const r = await run<{ session: string }>("contents.handoff", { id: content.id, note, fresh });
         onSent(r.session);

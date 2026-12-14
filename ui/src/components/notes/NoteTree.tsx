@@ -1,8 +1,10 @@
 // The notes as a tree of pages, Notion's sidebar: fold / unfold, + to add a page under one, ⋯ for its menu, drag a
 // page above / below another or onto it (into it). Which pages are unfolded is kept on this device.
 
-import { useEffect, useState } from "react";
-import { ChevronRight, FileText, MoreHorizontal, Plus } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { ChevronRight, FileText, MoreHorizontal, Plus, Sparkles } from "lucide-react";
+import { useSessions } from "@gerdr/core";
+import { STATUS_LABEL, STATUS_TONE, useRun, type Content } from "../../lib/data";
 import clsx from "clsx";
 import { run } from "../../lib/gerdr";
 import { notePath, untitled, useNotes, type Note, type NoteMeta } from "../../lib/notes";
@@ -29,6 +31,11 @@ export function NoteTree({ className, flush }: { className?: string; flush?: boo
   const [drop, setDrop] = useState<Drop | null>(null);
   const front = useCodeRows().find((r) => r.kind === "page" && r.current)?.page?.path;
   const current = front?.startsWith("/n/") ? decodeURIComponent(front.slice(3)) : null;
+  // A page that is a content shows its status, AI at work on it, or that AI finished
+  const { data: contents } = useRun<Content[]>("contents.list");
+  const works = useMemo(() => new Map((contents ?? []).map((c) => [c.id, c])), [contents]);
+  const busy = useSessions((s) => !!s.tags?.content && (s.status === "running" || s.status === "waiting")) as { tags?: Record<string, string> }[];
+  const working = useMemo(() => new Set(busy.map((s) => s.tags!.content)), [busy]);
 
   // The open page's parents unfold, so it can be seen in the tree
   useEffect(() => {
@@ -81,6 +88,8 @@ export function NoteTree({ className, flush }: { className?: string; flush?: boo
       <div key={n.id}>
         <Row
           n={n}
+          work={n.content ? works.get(n.content) : undefined}
+          working={!!n.content && working.has(n.content)}
           depth={depth}
           hasKids={!!kids.get(n.id)?.length}
           unfolded={unfolded.has(n.id)}
@@ -104,7 +113,7 @@ export function NoteTree({ className, flush }: { className?: string; flush?: boo
     <div className={clsx("overflow-y-auto pb-2", !flush && "px-2", className)}>
       {loaded && !list.length && (
         <button onClick={() => create()} className="w-full px-2 py-3 text-left text-[12px] text-muted-foreground hover:text-foreground">
-          还没有笔记。点这里新建一页：写法、拆解、运营、做视频的心得都可以记在这。
+          还没有页面。点这里新建一页：作品、写法、拆解、运营、做视频的心得都放在这。
         </button>
       )}
       {rows("", 0)}
@@ -114,6 +123,8 @@ export function NoteTree({ className, flush }: { className?: string; flush?: boo
 
 function Row(p: {
   n: NoteMeta;
+  work?: Content;
+  working: boolean;
   depth: number;
   hasKids: boolean;
   unfolded: boolean;
@@ -177,7 +188,13 @@ function Row(p: {
         )}
       </span>
       <span className={clsx("min-w-0 flex-1 truncate", !p.n.title && "text-muted-foreground")}>{untitled(p.n)}</span>
-      <span className={clsx("flex shrink-0 items-center", !menu && "invisible group-hover/row:visible")}>
+      {p.work && (
+        <span className={clsx("flex shrink-0 items-center gap-1.5", !menu && "group-hover/row:hidden")}>
+          {p.working ? <Sparkles className="size-3 animate-pulse text-brand" /> : p.work.fresh && <span className="size-1.5 rounded-full bg-brand" title="AI 做完了" />}
+          <span className={clsx("text-[11px]", STATUS_TONE[p.work.status])}>{STATUS_LABEL[p.work.status]}</span>
+        </span>
+      )}
+      <span className={clsx("shrink-0 items-center", menu ? "flex" : p.work ? "hidden group-hover/row:flex" : "flex invisible group-hover/row:visible")}>
         <button title="更多" onClick={(e) => {
             e.stopPropagation();
             const r = e.currentTarget.getBoundingClientRect();
@@ -189,7 +206,7 @@ function Row(p: {
           <Plus className="size-3.5" />
         </button>
       </span>
-      {menu && <PageMenu id={p.n.id} at={menu} onClose={() => setMenu(null)} onOpen={p.onOpenPage} onRemoved={() => {}} />}
+      {menu && <PageMenu id={p.n.id} work={!!p.n.content} at={menu} onClose={() => setMenu(null)} onOpen={p.onOpenPage} onRemoved={() => {}} />}
     </div>
   );
 }

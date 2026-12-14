@@ -2,8 +2,10 @@
 // like a task, and a folder by that number (~/Gerdr/<project>/内容/c3/) made when the content is: its brief is 稿子.md,
 // everything made for it goes in there, and its worker runs in it.
 
+import { pageForContent, remove as removePage, save as savePage } from "./notes";
 import {
   contentsRoot,
+  dropContent,
   find,
   folderOf,
   loadContents,
@@ -23,7 +25,8 @@ import {
 
 const now = () => Date.now();
 
-const withFolder = (ctx: Ctx, c: Content) => ({ ...c, folder: numbered(ctx, c) });
+/** With its folder's path and its page (the 内容 tree's page that is this content; made if missing). */
+const withFolder = (ctx: Ctx, c: Content) => ({ ...c, folder: numbered(ctx, c), page: pageForContent(ctx, c) });
 
 /**
  * The content's folder path, moved to its number first when it still has the title it was named by before folders were
@@ -64,11 +67,13 @@ async function ensureFolder(ctx: Ctx, c: Content, brief: string): Promise<string
 }
 
 function addContent(ctx: Ctx, title: string, source?: string): Content {
-  return updateContents(ctx, (f) => {
+  const c = updateContents(ctx, (f) => {
     const c: Content = { id: newId(f), title: title.slice(0, 80), status: "draft", source, createdAt: now(), updatedAt: now() };
     f.items.push(c);
     return c;
   });
+  pageForContent(ctx, c);
+  return c;
 }
 
 /**
@@ -128,13 +133,15 @@ export async function createBare(input: { title: string; brief?: string }, ctx: 
 export function edit(input: { id: string; title?: string; status?: Status }, ctx: Ctx) {
   if (input.status && !STATUSES.includes(input.status)) throw new Error(`状态只能是 ${STATUSES.join(" / ")}`);
   const title = input.title?.trim();
-  return updateContents(ctx, (f) => {
+  const c = updateContents(ctx, (f) => {
     const c = find(f, input.id);
     if (title) c.title = title.slice(0, 80);
     if (input.status) c.status = input.status;
     c.updatedAt = now();
     return c;
   });
+  if (title) savePage({ id: pageForContent(ctx, c), title: c.title }, ctx);
+  return c;
 }
 
 /** Opened by the user: what its worker did since is seen. { id } */
@@ -143,16 +150,11 @@ export function seen(input: { id: string }, ctx: Ctx) {
   updateContents(ctx, (f) => (find(f, input.id).fresh = undefined));
 }
 
-/** Removes a content from the list; its folder goes to the Trash. { id } */
+/** Removes a content: its page (and the pages under it) and its folder go to the Trash. { id } */
 export async function remove(input: { id: string }, ctx: Ctx) {
   const c = find(loadContents(ctx), input.id);
-  const f = folderOf(ctx, c);
-  if (f.exists) {
-    const r = await ctx.exec("osascript", ["-e", `tell application "Finder" to delete (POSIX file ${JSON.stringify(f.path)} as alias)`]);
-    if (r.code !== 0) throw new Error(`没能把文件夹移到废纸篓：${r.stderr.trim()}。请在 Finder 里删掉 ${f.path} 再试`);
-  }
-  for (const s of c.sessions ?? []) await ctx.sessions.close(s).catch(() => {});
-  updateContents(ctx, (f) => (f.items = f.items.filter((x) => x.id !== c.id)));
+  await removePage({ id: pageForContent(ctx, c) }, ctx);
+  await dropContent(ctx, c.id);
 }
 
 /** Opens the content's folder in Finder. { id } */

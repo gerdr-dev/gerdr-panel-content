@@ -16,6 +16,7 @@ import { usePageTitle } from "../../lib/code";
 import NoteEditor, { type NoteEditorApi } from "../../components/notes/NoteEditor";
 import { PageMenu } from "../../components/notes/PageMenu";
 import { Combo } from "../../components/notes/Combo";
+import { useWork, WorkBar, WorkFiles } from "../../components/notes/Work";
 
 const EMOJI = "📝 📒 📕 📗 📘 📙 📄 📌 📎 💡 🧠 🎯 🚀 🔥 ⭐ ✅ 🧩 🛠️ ⚙️ 🎨 🎬 🎮 🎵 📷 📈 📊 💬 ✍️ 🗂️ 🗒️ 🧪 🌱 🌍 🏠 💼 🧭 🔍 ❤️ 😀 🤖 🦊 🐱 🍀 ☕ 🌙 ⚡ 🔖 🏷️".split(" ");
 
@@ -26,6 +27,7 @@ export default function NotePage() {
   const notes = useNotes();
   const { data: note, error } = useRun<Note>("notes.get", { id }, NOTES_DIR);
   const open = useOpenPanelPage();
+  const work = useWork(note?.id === id ? note.content : undefined);
 
   // What this page last loaded or saved: a load that differs from it came from elsewhere
   const known = useRef<{ body: string; etag: string } | null>(null);
@@ -131,7 +133,7 @@ export default function NotePage() {
     return out;
   }, [cur?.parent, notes.byId]);
 
-  if (error) return <div className="p-8 text-[13px] text-bad">{error.includes("没有这篇") ? "这篇笔记不在了（可能被删了）。" : error}</div>;
+  if (error) return <div className="p-8 text-[13px] text-bad">{error.includes("没有这篇") ? "这页不在了（可能被删了）。" : error}</div>;
   // Nothing while the first load is on its way (a few ms: a text there only blinked); a page seen before draws at once
   if (!cur || !shown) return null;
 
@@ -141,6 +143,7 @@ export default function NotePage() {
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto w-full max-w-[860px] px-14 pt-10 pb-40 max-sm:px-6">
           <Head cur={cur} onChange={change} onEnter={() => editorApi.current?.focusStart()} />
+          {work && <WorkBar c={work} />}
           <NoteEditor
             key={`${id}:${shown.v}`}
             value={shown.body}
@@ -151,6 +154,7 @@ export default function NotePage() {
             onReady={(api) => (editorApi.current = api)}
           />
           <Children kids={kids} onOpen={(nid) => open(notePath(nid))} onAdd={async () => open(notePath((await subpage()).id))} />
+          {work && <WorkFiles c={work} />}
         </div>
       </div>
     </div>
@@ -164,7 +168,7 @@ function TopBar({ trail, cur, state, onOpen, onHome, onRemoved }: { trail: NoteM
       <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-hidden">
         <button onClick={onHome} className="flex shrink-0 items-center gap-1 rounded-sm px-1.5 py-0.5 text-muted-foreground hover:bg-accent hover:text-foreground">
           <NotebookPen className="size-3.5" />
-          笔记
+          内容
         </button>
         <ChevronRight className="size-3 shrink-0 text-muted-foreground/60" />
         {trail.map((t) => (
@@ -186,7 +190,7 @@ function TopBar({ trail, cur, state, onOpen, onHome, onRemoved }: { trail: NoteM
         <button onClick={() => setMenu((m) => !m)} className="flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent">
           <MoreHorizontal className="size-4" />
         </button>
-        {menu && <PageMenu id={cur.id} onClose={() => setMenu(false)} onOpen={onOpen} onRemoved={onRemoved} />}
+        {menu && <PageMenu id={cur.id} work={!!cur.content} onClose={() => setMenu(false)} onOpen={onOpen} onRemoved={onRemoved} />}
       </div>
     </div>
   );

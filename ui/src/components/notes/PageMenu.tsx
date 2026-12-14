@@ -17,8 +17,11 @@ export function PageMenu({
   onRemoved,
   className,
   at,
+  work,
 }: {
   id: string;
+  /** The page is a content: deleting it takes its folder too. */
+  work?: boolean;
   onClose: () => void;
   onOpen: (id: string) => void;
   onRemoved: () => void;
@@ -53,7 +56,7 @@ export function PageMenu({
       {item("新建子页面", <Plus className="size-3.5" />, async () => onOpen((await run<Note>("notes.save", { title: "", parent: id })).id))}
       {item("复制链接", <Link2 className="size-3.5" />, () =>
         copyNoteLink(id, (nid) => run<Note>("notes.get", { id: nid })).then(
-          () => toast.success("已复制：粘到另一篇笔记里是链接，粘到对话里是文件路径"),
+          () => toast.success("已复制：粘到另一页里是链接，粘到对话里是文件路径"),
           (e) => toast.error(`没复制上：${e.message}`),
         ),
       )}
@@ -62,7 +65,11 @@ export function PageMenu({
         "删除",
         <Trash2 className="size-3.5" />,
         async () => {
-          if (!(await confirmDialog({ title: "删掉这页？", body: "它下面的页面也一起删，都会进系统废纸篓。", danger: true }))) return;
+          if (!(await confirmDialog({
+              title: "删掉这页？",
+              body: work ? "这是一篇作品：它的文件夹（稿子、图、视频）和下面的页面也一起删，都会进系统废纸篓。" : "它下面的页面也一起删，都会进系统废纸篓。",
+              danger: true,
+            }))) return;
           await run("notes.remove", { id });
           onRemoved();
         },

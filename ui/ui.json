@@ -6,10 +6,10 @@
   "parts": [
     {
       "path": "/",
-      "title": "内容列表",
-      "description": "你的每篇内容，草稿和发过的",
+      "title": "目录",
+      "description": "你的所有内容，一页页像 Notion：作品、写法、拆解、运营和做视频的笔记",
       "descriptions": {
-        "en": "Your contents, drafts and published"
+        "en": "All your content as pages, like Notion: works, how you write, notes"
       }
     },
     {
@@ -18,16 +18,6 @@
       "description": "这个面板里和 AI 的对话",
       "descriptions": {
         "en": "Your conversations with this panel's AI"
-      }
-    },
-    {
-      "path": "/notes",
-      "title": "笔记",
-      "page": true,
-      "icon": "book",
-      "description": "你和 AI 的笔记：写法、拆解、运营、做视频的心得，像 Notion 一样一页页记",
-      "descriptions": {
-        "en": "Your and AI's notes, page by page like Notion"
       }
     },
     {
@@ -48,16 +38,6 @@
       "description": "几篇内容共用的素材文件夹",
       "descriptions": {
         "en": "A shared folder of material for your contents"
-      }
-    },
-    {
-      "path": "/writing",
-      "title": "写法",
-      "page": true,
-      "icon": "pen",
-      "description": "各平台怎么写，AI 写之前先读",
-      "descriptions": {
-        "en": "How each platform is written; AI reads it before writing"
       }
     },
     {

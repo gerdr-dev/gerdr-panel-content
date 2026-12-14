@@ -1,11 +1,10 @@
 import { useEffect, useRef } from "react";
-import { Bookmark, FileText, FolderOpen, NotebookPen, PenLine, UserRound } from "lucide-react";
+import { Bookmark, FileText, FolderOpen, UserRound } from "lucide-react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import clsx from "clsx";
 import { onShowSession, PhoneBar, usePhoneMenu } from "@gerdr/core";
 import { project, run, showSession } from "./lib/gerdr";
 import type { Content } from "./lib/data";
-import { ContentList } from "./components/ContentList";
 import { BoxWideProvider, useBoxWide, usePanelPane, useWide } from "./lib/place";
 import { canHostCode, CodeView } from "./lib/code";
 import { CodeHooks, Side } from "./components/Side";
@@ -17,10 +16,8 @@ import { AskHost } from "./components/ask";
 // there opens in a pane on the right, the content without the list again beside it.
 const MENU = [
   { to: "/", label: "内容", icon: FileText, end: true },
-  { to: "/notes", label: "笔记", icon: NotebookPen, end: false },
   { to: "/favorites", label: "收藏夹", icon: Bookmark, end: false },
   { to: "/library", label: "资料库", icon: FolderOpen, end: true },
-  { to: "/writing", label: "写法", icon: PenLine, end: true },
   { to: "/profile", label: "我的定位", icon: UserRound, end: true },
 ];
 
@@ -73,8 +70,9 @@ function Frame({ own }: { own: boolean }) {
   usePhoneMenu(MENU.map((m) => ({ label: m.label, icon: <m.icon className="size-4" />, onSelect: () => nav(m.to) })));
   const path = useLocation().pathname;
   // 内容 stays lit on a content's own page (/c/<id>)
-  const inContents = path === "/" || path.startsWith("/c/");
-  const active = (to: string) => (to === "/" ? inContents : to === "/favorites" ? path === to || path.startsWith("/f/") : to === "/notes" ? path === to || path.startsWith("/n/") : path === to);
+  // 内容 is the tree's overview and every page of it (a content's /c/<id> goes on to its page)
+  const inContents = path === "/" || path === "/notes" || path.startsWith("/n/") || path.startsWith("/c/");
+  const active = (to: string) => (to === "/" ? inContents : to === "/favorites" ? path === to || path.startsWith("/f/") : path === to);
   const wide = useWide();
   return (
     <div className="flex h-full">
@@ -94,7 +92,6 @@ function Frame({ own }: { own: boolean }) {
       </nav>
       {/* Wide screens: every content in a column, the open one on the right. Here rather than in the pages so it stays
           mounted while moving between contents (filter, search and scroll kept); on a phone the home page is the list */}
-      {own && wide && inContents && <ContentList selected={path.startsWith("/c/") ? decodeURIComponent(path.slice(3)) : undefined} className="w-72 shrink-0 border-r" />}
       <main className="flex min-w-0 flex-1 flex-col">
         {/* On a phone the pages ride in Gerdr's top bar, right of ☰ (PhoneBar), instead of a strip of their own.
             A content's own page puts its header there instead: it has its back arrow, the drawer has these pages */}

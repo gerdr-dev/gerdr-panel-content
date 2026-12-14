@@ -11,6 +11,8 @@
 //   type: "写法"           what kind of note (free text: 写法 / 拆解 / 运营 / 视频 / 灵感 …), for views and search
 //   tags: ["小红书"]
 //   description: "…"      one line saying what's in it: what search results and the index show
+//   content: "c3"         this page is a content (a piece of work: its status, folder, conversation and publish
+//                         records are in user/data/contents.json, by that number); every content has one page
 //   by: "me"              who wrote it: me / ai
 //   created: 1765700000000
 //   updated: 1765700000000
@@ -20,6 +22,8 @@
 // Values are written as JSON (valid YAML too); a hand-edited plain value is read as text. The file name is the id
 // only, so renaming a page never moves a file and links between pages keep working. Files live in the panel's
 // user/ so the page follows changes live (usePanelChange("user/notes")), an agent's write included.
+
+import { dropContent, loadContents, updateContents } from "./_store";
 
 const DIR = "user/notes";
 
@@ -32,13 +36,14 @@ export type NoteMeta = {
   type?: string;
   tags?: string[];
   description?: string;
+  content?: string;
   by?: "me" | "ai";
   created: number;
   updated: number;
 };
 export type Note = NoteMeta & { body: string; etag: string; path: string };
 
-const KEYS = ["title", "icon", "parent", "order", "type", "tags", "description", "by", "created", "updated"] as const;
+const KEYS = ["title", "icon", "parent", "order", "type", "tags", "description", "content", "by", "created", "updated"] as const;
 
 function parse(id: string, text: string): { meta: NoteMeta; body: string } {
   const meta: Record<string, unknown> = { id };
@@ -128,8 +133,37 @@ function sortSiblings(list: NoteMeta[]) {
   return list.sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.created - b.created);
 }
 
+/**
+ * The page of content `c`, made when it has none: beside the newest other content's page, or (the first one) under a
+ * top-level 「作品」 page, made then too. The person moves them anywhere after (2026-12-14: 新建的作品默认放进顶层「作品」页).
+ */
+export function pageForContent(ctx: Ctx, c: { id: string; title: string }): string {
+  const metas = all(ctx).map((n) => n.meta);
+  const found = metas.find((m) => m.content === c.id);
+  if (found) return found.id;
+  const last = metas.filter((m) => m.content).sort((a, b) => b.created - a.created)[0];
+  const parent = last
+    ? last.parent
+    : (metas.find((m) => !m.parent && m.title === "作品")?.id ??
+      save({ title: "作品", icon: "📦", description: "我做的每一篇内容：状态、稿子和图、发布记录都在各自那页" }, ctx).id);
+  return save({ title: c.title, parent, content: c.id }, ctx).id;
+}
+
+/** Every content gets its page (the ones made before contents were pages, or by hand in contents.json). */
+function pagesForContents(ctx: Ctx) {
+  const items = loadContents(ctx).items;
+  if (!items.length) return;
+  const has = new Set(all(ctx).map((n) => n.meta.content).filter(Boolean));
+  for (const c of items.slice().sort((a, b) => a.createdAt - b.createdAt)) if (!has.has(c.id)) pageForContent(ctx, c);
+}
+
 /** Every page's properties (no text), in tree order: parents before children, siblings by order. */
 export function list(_: unknown, ctx: Ctx): NoteMeta[] {
+  pagesForContents(ctx);
+  return tree(ctx);
+}
+
+function tree(ctx: Ctx): NoteMeta[] {
   const metas = all(ctx).map((n) => n.meta);
   const ids = new Set(metas.map((m) => m.id));
   const kids = new Map<string, NoteMeta[]>();
@@ -181,11 +215,14 @@ export function save(input: SaveInput, ctx: Ctx): Note {
     if (input[k] === undefined) continue;
     (meta as Record<string, unknown>)[k] = input[k] === null ? undefined : input[k];
   }
+  // Which content a page is is set once, when the page is made for it
+  if (!old && input.content) meta.content = input.content;
+  else meta.content = old?.content;
   if (meta.parent === id) meta.parent = undefined;
   if (meta.parent && !readNote(ctx, meta.parent)) throw new Error(`没有上级页面 ${meta.parent}`);
   if (meta.parent && isUnder(ctx, meta.parent, id)) throw new Error("不能把页面放进它自己下面");
   if (!old && meta.order === undefined) {
-    const sibs = sortSiblings(list(null, ctx).filter((m) => (m.parent ?? "") === (meta.parent ?? "")));
+    const sibs = sortSiblings(tree(ctx).filter((m) => (m.parent ?? "") === (meta.parent ?? "")));
     const at = input.after ? sibs.findIndex((s) => s.id === input.after) : -1;
     if (at >= 0) {
       const a = sibs[at].order ?? at;
@@ -196,6 +233,13 @@ export function save(input: SaveInput, ctx: Ctx): Note {
   meta.updated = now;
   const body = input.body ?? old?.body ?? "";
   ctx.fs.write(pathOf(id), serialize(meta, body), input.etag ? { etag: input.etag } : undefined);
+  // A content's name is its page's title: renamed here, renamed in its record (what its conversation is told)
+  const t = meta.title.trim();
+  if (meta.content && old && t && t !== old.title.trim())
+    updateContents(ctx, (f) => {
+      const c = f.items.find((x) => x.id === meta.content);
+      if (c) c.title = t.slice(0, 80);
+    });
   return mustRead(ctx, id);
 }
 
@@ -217,7 +261,7 @@ export function move(input: { id: string; parent?: string | null; before?: strin
   const n = mustRead(ctx, input.id);
   const parent = input.parent || undefined;
   if (parent && (parent === n.id || isUnder(ctx, parent, n.id))) throw new Error("不能把页面放进它自己下面");
-  const sibs = sortSiblings(list(null, ctx).filter((m) => (m.parent ?? "") === (parent ?? "") && m.id !== n.id));
+  const sibs = sortSiblings(tree(ctx).filter((m) => (m.parent ?? "") === (parent ?? "") && m.id !== n.id));
   const at = input.before ? sibs.findIndex((s) => s.id === input.before) : -1;
   const ordered = [...sibs];
   ordered.splice(at >= 0 ? at : ordered.length, 0, { ...n, parent });
@@ -234,11 +278,12 @@ export function move(input: { id: string; parent?: string | null; before?: strin
   return { ok: true };
 }
 
-/** Into the system Trash, with every page under it: { id }. */
-export function remove(input: { id: string }, ctx: Ctx) {
-  const metas = list(null, ctx);
+/** Into the system Trash, with every page under it: { id }. A page that is a content takes the content along (its folder to the Trash too). */
+export async function remove(input: { id: string }, ctx: Ctx) {
+  const metas = tree(ctx);
   const gone = new Set([checkId(input.id)]);
   for (const m of metas) if (m.parent && gone.has(m.parent)) gone.add(m.id);
+  for (const m of metas) if (gone.has(m.id) && m.content) await dropContent(ctx, m.content);
   for (const id of gone) if (ctx.fs.stat(pathOf(id))) ctx.fs.trash(pathOf(id));
   return { removed: [...gone] };
 }
@@ -251,7 +296,7 @@ export function duplicate(input: { id: string }, ctx: Ctx) {
 
 /** The path of pages from the top down to `id` (breadcrumb). */
 export function trail(input: { id: string }, ctx: Ctx) {
-  const byId = new Map(list(null, ctx).map((m) => [m.id, m]));
+  const byId = new Map(tree(ctx).map((m) => [m.id, m]));
   const out: NoteMeta[] = [];
   let cur = byId.get(input.id);
   for (let i = 0; cur && i < 50; i++) {
