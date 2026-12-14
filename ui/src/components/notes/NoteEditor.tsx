@@ -1,0 +1,611 @@
+/**
+ * A note page's text: rich text that is saved back as Markdown (tiptap + @tiptap/markdown), Notion-like to edit:
+ * - `/` opens the block menu (headings, lists, to-dos, quote, code, table, image, a subpage, a link to a page);
+ * - `[[` links another page (written as [title](n7.md), which works in any Markdown viewer too);
+ * - a handle left of the block under the mouse: ⋮⋮ drags the block, + adds one below, a click opens its menu;
+ * - selecting text shows a small bar (bold, italic, strike, code, link);
+ * - Markdown shortcuts as you type (# , - , 1. , [] , > , ```).
+ *
+ * The same tiptap version and Markdown tweaks as Gerdr's own Markdown editor (the artifacts folder, core
+ * components/folder/MdEditor.tsx), and its .gerdr-editor styles: one tiptap on the page (the host's package.json wins
+ * a version conflict, so a different version here would mix two). Everything tiptap comes from @tiptap/react and the
+ * extension packages, never @tiptap/core directly: a second copy of core under another URL breaks it.
+ */
+import { EditorContent, Extension, mergeAttributes, useEditor, type Editor } from "@tiptap/react";
+import StarterKit from "@tiptap/starter-kit";
+import { Markdown } from "@tiptap/markdown";
+import Image from "@tiptap/extension-image";
+import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
+import { TaskItem, TaskList } from "@tiptap/extension-list";
+import { Placeholder } from "@tiptap/extensions";
+import Suggestion from "@tiptap/suggestion";
+import { PluginKey } from "@tiptap/pm/state";
+import {
+  Bold,
+  Code,
+  Copy,
+  FileText,
+  GripVertical,
+  Heading1,
+  Heading2,
+  Heading3,
+  Image as ImageIcon,
+  Italic,
+  Link2,
+  List,
+  ListChecks,
+  ListOrdered,
+  Minus,
+  Plus,
+  Quote,
+  SquareCode,
+  Strikethrough,
+  Table as TableIcon,
+  Trash2,
+  Type,
+} from "lucide-react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import clsx from "clsx";
+import { noteOfHref, untitled, type NoteMeta } from "../../lib/notes";
+
+// ---- Markdown written as people write it (from core MdEditor.tsx: keep the two in step) ----
+
+type Json = { type?: string; attrs?: Record<string, unknown>; content?: Json[] };
+type Helpers = { renderChildren: (nodes: Json | Json[], separator?: string) => string };
+
+function compactTable(node: Json, h: Helpers) {
+  const rows = (node.content ?? []).map((row) =>
+    (row.content ?? []).map((cell) => ({
+      text: (cell.content ?? [])
+        .map((c) => h.renderChildren(c))
+        .join("\n")
+        .replace(/[ \t]*\r?\n[ \t]*/g, "<br>")
+        .replace(/\s+/g, " ")
+        .trim(),
+      header: cell.type === "tableHeader",
+      align: cell.attrs?.align as string | undefined,
+    })),
+  );
+  const cols = Math.max(0, ...rows.map((r) => r.length));
+  if (!cols) return "";
+  const line = (cells: string[]) => `| ${Array.from({ length: cols }, (_, i) => cells[i] ?? "").join(" | ")} |`;
+  const head = rows[0].some((c) => c.header) ? rows[0] : [];
+  const body = head.length ? rows.slice(1) : rows;
+  const align = Array.from({ length: cols }, (_, i) => rows.find((r) => r[i]?.align)?.[i]?.align);
+  const sep = `|${align.map((a) => (a === "left" ? ":---" : a === "right" ? "---:" : a === "center" ? ":---:" : "---")).join("|")}|`;
+  return [line(head.map((c) => c.text)), sep, ...body.map((r) => line(r.map((c) => c.text)))].join("\n");
+}
+
+function escapeText(text: string) {
+  return text
+    .replace(/\\(?=[\\`*_[\]~<&])/g, "\\\\")
+    .replace(/[`*]/g, "\\$&")
+    .replace(/(^|[^\p{L}\p{N}])_|_(?=$|[^\p{L}\p{N}])/gu, (m) => m.replace("_", "\\_"))
+    .replace(/~~/g, "\\~\\~")
+    .replace(/\[([^\]]*)\]\(/g, "\\[$1\\](")
+    .replace(/<(?=[A-Za-z/!?])/g, "&lt;")
+    .replace(/&(?=#?\w+;)/g, "&amp;");
+}
+
+type MdApi = {
+  codeTypes: Set<string>;
+  encodeTextForMarkdown: (text: string, node: { marks?: (string | { type: string })[] }, parent?: { type?: string }) => string;
+};
+
+const mdTweaks = Extension.create({
+  name: "mdTweaks",
+  priority: 1,
+  onBeforeCreate() {
+    const m = (this.editor as unknown as { markdown?: MdApi }).markdown;
+    if (!m) return;
+    m.encodeTextForMarkdown = (text, node, parent) => {
+      const inCode = (parent?.type && m.codeTypes.has(parent.type)) || (node.marks ?? []).some((x) => m.codeTypes.has(typeof x === "string" ? x : x.type));
+      return inCode ? text : escapeText(text);
+    };
+  },
+});
+
+// ---- the menus ----
+
+type Range = { from: number; to: number };
+type Cmd = { key: string; label: string; hint?: string; icon: ReactNode; words: string; run: (e: Editor, r: Range) => void };
+
+type MenuState = {
+  kind: "slash" | "page";
+  items: { key: string; label: string; hint?: string; icon: ReactNode; pick: () => void }[];
+  index: number;
+  rect: DOMRect | null;
+};
+
+const ic = "size-4";
+
+function blockCommands(opts: { onSubpage: () => Promise<{ id: string; title: string } | null> }): Cmd[] {
+  const c = (e: Editor, r: Range) => e.chain().focus().deleteRange(r);
+  return [
+    { key: "p", label: "正文", icon: <Type className={ic} />, words: "text paragraph zhengwen wenben", run: (e, r) => c(e, r).setParagraph().run() },
+    { key: "h1", label: "标题 1", hint: "#", icon: <Heading1 className={ic} />, words: "h1 heading title biaoti", run: (e, r) => c(e, r).setHeading({ level: 1 }).run() },
+    { key: "h2", label: "标题 2", hint: "##", icon: <Heading2 className={ic} />, words: "h2 heading biaoti", run: (e, r) => c(e, r).setHeading({ level: 2 }).run() },
+    { key: "h3", label: "标题 3", hint: "###", icon: <Heading3 className={ic} />, words: "h3 heading biaoti", run: (e, r) => c(e, r).setHeading({ level: 3 }).run() },
+    { key: "ul", label: "无序列表", hint: "-", icon: <List className={ic} />, words: "bullet list ul liebiao", run: (e, r) => c(e, r).toggleBulletList().run() },
+    { key: "ol", label: "有序列表", hint: "1.", icon: <ListOrdered className={ic} />, words: "number ordered list ol liebiao", run: (e, r) => c(e, r).toggleOrderedList().run() },
+    { key: "todo", label: "待办", hint: "[]", icon: <ListChecks className={ic} />, words: "todo task check daiban", run: (e, r) => c(e, r).toggleTaskList().run() },
+    { key: "quote", label: "引用", hint: ">", icon: <Quote className={ic} />, words: "quote blockquote yinyong", run: (e, r) => c(e, r).toggleBlockquote().run() },
+    { key: "code", label: "代码块", hint: "```", icon: <SquareCode className={ic} />, words: "code block daima", run: (e, r) => c(e, r).toggleCodeBlock().run() },
+    { key: "hr", label: "分割线", hint: "---", icon: <Minus className={ic} />, words: "divider hr line fengexian", run: (e, r) => c(e, r).setHorizontalRule().run() },
+    { key: "table", label: "表格", icon: <TableIcon className={ic} />, words: "table biaoge", run: (e, r) => c(e, r).insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
+    {
+      key: "image",
+      label: "图片",
+      hint: "链接",
+      icon: <ImageIcon className={ic} />,
+      words: "image picture tupian",
+      run: (e, r) => {
+        const src = window.prompt("图片地址");
+        if (src) c(e, r).setImage({ src }).run();
+        else c(e, r).run();
+      },
+    },
+    {
+      key: "subpage",
+      label: "子页面",
+      hint: "新建",
+      icon: <FileText className={ic} />,
+      words: "page subpage yemian zi",
+      run: (e, r) => {
+        c(e, r).run();
+        void opts.onSubpage().then((n) => {
+          if (n) e.chain().focus().insertContent([{ type: "paragraph", content: [{ type: "text", text: n.title || "未命名", marks: [{ type: "link", attrs: { href: `${n.id}.md` } }] }] }]).run();
+        });
+      },
+    },
+    { key: "link", label: "链接到页面", hint: "[[", icon: <Link2 className={ic} />, words: "link page mention lianjie", run: (e, r) => c(e, r).insertContent("[[").run() },
+  ];
+}
+
+const match = (q: string, ...hay: (string | undefined)[]) => {
+  const s = q.trim().toLowerCase();
+  return !s || hay.some((h) => h?.toLowerCase().includes(s));
+};
+
+// ---- the editor ----
+
+export type NoteEditorApi = { focusStart: () => void; editor: Editor };
+
+export default function NoteEditor({
+  value,
+  onChange,
+  pages,
+  onOpenNote,
+  onSubpage,
+  onReady,
+}: {
+  /** The Markdown when mounted (remount with a key to load another version). */
+  value: string;
+  /** The Markdown after every edit, and once right after mounting (the normalized form: take it as "unchanged"). */
+  onChange: (md: string) => void;
+  /** Every page, for [[ links. */
+  pages: NoteMeta[];
+  onOpenNote: (id: string) => void;
+  /** Creates a page under this one (/ 子页面): its id and title, or null. */
+  onSubpage: () => Promise<{ id: string; title: string } | null>;
+  onReady?: (api: NoteEditorApi) => void;
+}) {
+  const change = useRef(onChange);
+  change.current = onChange;
+  const open = useRef(onOpenNote);
+  open.current = onOpenNote;
+  const sub = useRef(onSubpage);
+  sub.current = onSubpage;
+  const pageList = useRef(pages);
+  pageList.current = pages;
+
+  // The open menu (/ or [[), driven by the suggestion plugins through refs (they're made once)
+  const [menu, setMenu] = useState<MenuState | null>(null);
+  // Menus are placed inside this box (absolute): the panel is drawn in a transformed box, where position: fixed
+  // isn't relative to the window
+  const root = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<MenuState | null>(null);
+  const show = (m: MenuState | null) => {
+    menuRef.current = m;
+    setMenu(m);
+  };
+
+  const extensions = useMemo(() => {
+    const cmds = blockCommands({ onSubpage: () => sub.current() });
+    const keys = (props: { event: KeyboardEvent }) => {
+      const m = menuRef.current;
+      if (!m) return false;
+      const n = m.items.length;
+      if (props.event.key === "ArrowDown") return n ? (show({ ...m, index: (m.index + 1) % n }), true) : true;
+      if (props.event.key === "ArrowUp") return n ? (show({ ...m, index: (m.index - 1 + n) % n }), true) : true;
+      if (props.event.key === "Enter" || props.event.key === "Tab") {
+        const it = m.items[m.index];
+        if (!it) return false;
+        it.pick();
+        return true;
+      }
+      if (props.event.key === "Escape") return show(null), true;
+      return false;
+    };
+    type P = { items: (MenuState["items"][number] & Record<string, unknown>)[]; command: (it: unknown) => void; clientRect?: (() => DOMRect | null) | null };
+    const renderer = (kind: MenuState["kind"]) => () => {
+      const draw = (p: P, fresh: boolean) =>
+        show({
+          kind,
+          items: p.items.map((it) => ({ ...it, pick: () => p.command(it) })),
+          index: fresh ? 0 : Math.min(menuRef.current?.index ?? 0, Math.max(0, p.items.length - 1)),
+          rect: p.clientRect?.() ?? null,
+        });
+      return { onStart: (p: P) => draw(p, true), onUpdate: (p: P) => draw(p, false), onExit: () => show(null), onKeyDown: keys };
+    };
+    const Slash = Extension.create({
+      name: "slashMenu",
+      addProseMirrorPlugins() {
+        return [
+          Suggestion({
+            editor: this.editor,
+            pluginKey: new PluginKey("noteSlash"),
+            char: "/",
+            allow: ({ state, range }) => !state.doc.resolve(range.from).parent.type.spec.code,
+            items: ({ query, editor }) =>
+              cmds
+                .filter((c) => match(query, c.label, c.words, c.key))
+                .map((c) => ({ key: c.key, label: c.label, hint: c.hint, icon: c.icon, pick: () => {}, run: c.run })),
+            command: ({ editor, range, props }) => (props as { run: Cmd["run"] }).run(editor, range),
+            render: renderer("slash") as never,
+          }),
+        ];
+      },
+    });
+    const PageLink = Extension.create({
+      name: "pageLink",
+      addProseMirrorPlugins() {
+        return [
+          Suggestion({
+            editor: this.editor,
+            pluginKey: new PluginKey("notePage"),
+            char: "[[",
+            allowSpaces: true,
+            allow: ({ state, range }) => !state.doc.resolve(range.from).parent.type.spec.code,
+            items: ({ query }) =>
+              pageList.current
+                .filter((n) => match(query, n.title, n.description, n.type))
+                .slice(0, 12)
+                .map((n) => ({
+                  key: n.id,
+                  label: untitled(n),
+                  hint: n.type,
+                  icon: n.icon ? <span className="w-4 text-center leading-none">{n.icon}</span> : <FileText className={ic} />,
+                  pick: () => {},
+                  note: n,
+                })),
+            command: ({ editor, range, props }) => {
+              const n = (props as { note: NoteMeta }).note;
+              editor
+                .chain()
+                .focus()
+                .deleteRange(range)
+                .insertContent([
+                  { type: "text", text: untitled(n), marks: [{ type: "link", attrs: { href: `${n.id}.md` } }] },
+                  { type: "text", text: " " },
+                ])
+                .run();
+            },
+            render: renderer("page") as never,
+          }),
+        ];
+      },
+    });
+    return [
+      StarterKit.configure({ link: { openOnClick: false, autolink: true } }),
+      Markdown.configure({ markedOptions: { gfm: true } }),
+      mdTweaks,
+      Image.extend({
+        renderHTML({ HTMLAttributes }) {
+          return ["img", mergeAttributes(this.options.HTMLAttributes, HTMLAttributes)];
+        },
+      }),
+      Table.extend({ renderMarkdown: (node: Json, h: Helpers) => compactTable(node, h) }).configure({ resizable: false }),
+      TableRow,
+      TableHeader,
+      TableCell,
+      TaskList,
+      TaskItem.configure({ nested: true }),
+      Placeholder.configure({
+        placeholder: ({ node }) =>
+          node.type.name === "heading" ? `标题 ${node.attrs.level}` : node.type.name === "paragraph" ? "输入文字，或按 / 选择块，[[ 链接页面" : "",
+      }),
+      Slash,
+      PageLink,
+    ];
+  }, []);
+
+  const editor = useEditor({
+    extensions,
+    content: value,
+    contentType: "markdown",
+    shouldRerenderOnTransaction: true,
+    onUpdate: ({ editor }) => change.current(editor.getMarkdown()),
+    editorProps: {
+      handleClick: (_view, _pos, event) => {
+        const a = (event.target as HTMLElement | null)?.closest?.("a");
+        const href = a?.getAttribute("href");
+        if (!href) return false;
+        const id = noteOfHref(href);
+        if (id) {
+          open.current(id);
+          return true;
+        }
+        if (/^https?:\/\//.test(href)) {
+          window.open(href, "_blank", "noopener");
+          return true;
+        }
+        return false;
+      },
+    },
+  });
+
+  useEffect(() => {
+    if (!editor) return;
+    change.current(editor.getMarkdown());
+    onReady?.({ editor, focusStart: () => editor.chain().focus("start").run() });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editor]);
+
+  if (!editor) return null;
+  return (
+    <div className="relative" ref={root}>
+      <BlockHandle editor={editor} />
+      <EditorContent editor={editor} className="gerdr-editor note-editor" />
+      <SelectionBar editor={editor} host={root} />
+      {menu && <Menu state={menu} host={root} onHover={(i) => show({ ...menu, index: i })} />}
+    </div>
+  );
+}
+
+/** The / and [[ menus under the caret. An item's pick runs the suggestion's command (which removes the typed /query). */
+function Menu({ state, host, onHover }: { state: MenuState; host: React.RefObject<HTMLDivElement | null>; onHover: (i: number) => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
+  useLayoutEffect(() => {
+    const r = state.rect;
+    const el = box.current;
+    const h0 = host.current?.getBoundingClientRect();
+    if (!r || !el || !h0) return;
+    const h = el.offsetHeight;
+    const below = r.bottom + 6 + h < window.innerHeight;
+    const left = Math.max(0, Math.min(r.left - h0.left, h0.width - el.offsetWidth));
+    setPos({ left, top: (below ? r.bottom + 6 : r.top - h - 6) - h0.top });
+  }, [state.rect, state.items.length, host]);
+  useEffect(() => {
+    box.current?.querySelector<HTMLElement>(`[data-i="${state.index}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [state.index]);
+  return (
+    <div
+      ref={box}
+      className="absolute z-50 max-h-80 w-64 overflow-y-auto rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg"
+      style={pos ? { left: pos.left, top: pos.top } : { visibility: "hidden", left: 0, top: 0 }}
+      onMouseDown={(e) => e.preventDefault()}
+    >
+      <div className="px-2 pt-1 pb-1 text-[11px] text-muted-foreground">{state.kind === "slash" ? "块" : "链接到页面"}</div>
+      {!state.items.length && <div className="px-2 py-1.5 text-[12px] text-muted-foreground">{state.kind === "slash" ? "没有这种块" : "没有这样的页面"}</div>}
+      {state.items.map((it, i) => (
+        <button
+          key={it.key}
+          data-i={i}
+          type="button"
+          onMouseEnter={() => onHover(i)}
+          onClick={it.pick}
+          className={clsx("flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-[13px]", i === state.index && "bg-accent")}
+        >
+          <span className="flex size-6 shrink-0 items-center justify-center rounded-sm border bg-background text-muted-foreground">{it.icon}</span>
+          <span className="min-w-0 flex-1 truncate">{it.label}</span>
+          {it.hint && <span className="shrink-0 text-[11px] text-muted-foreground">{it.hint}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// ---- the block handle ----
+
+/** The top-level block at height y (client coordinates), or null. */
+function blockAt(editor: Editor, y: number): HTMLElement | null {
+  const root = editor.view.dom as HTMLElement;
+  let best: HTMLElement | null = null;
+  for (const el of Array.from(root.children) as HTMLElement[]) {
+    const r = el.getBoundingClientRect();
+    if (y >= r.top - 4 && y <= r.bottom + 4) return el;
+    if (r.top > y) break;
+    best = el;
+  }
+  return best && y - best.getBoundingClientRect().bottom < 12 ? best : null;
+}
+
+/** The position before top-level block element `el`. */
+function blockPos(editor: Editor, el: HTMLElement): number | null {
+  try {
+    const p = editor.view.posAtDOM(el, 0);
+    const $p = editor.state.doc.resolve(p);
+    return $p.depth === 0 ? p : $p.before(1);
+  } catch {
+    return null;
+  }
+}
+
+function BlockHandle({ editor }: { editor: Editor }) {
+  const [hover, setHover] = useState<{ el: HTMLElement; top: number } | null>(null);
+  const [menuAt, setMenuAt] = useState<{ pos: number; top: number } | null>(null);
+  const wrap = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const host = wrap.current?.parentElement;
+    if (!host) return;
+    const move = (e: MouseEvent) => {
+      if (menuAt) return;
+      const el = blockAt(editor, e.clientY);
+      if (!el) return setHover(null);
+      const hr = host.getBoundingClientRect();
+      const r = el.getBoundingClientRect();
+      const lh = parseFloat(getComputedStyle(el).lineHeight) || 24;
+      setHover({ el, top: r.top - hr.top + Math.max(0, (Math.min(lh, r.height) - 24) / 2) });
+    };
+    const leave = () => !menuAt && setHover(null);
+    host.addEventListener("mousemove", move);
+    host.addEventListener("mouseleave", leave);
+    return () => {
+      host.removeEventListener("mousemove", move);
+      host.removeEventListener("mouseleave", leave);
+    };
+  }, [editor, menuAt]);
+
+  const add = () => {
+    if (!hover) return;
+    const pos = blockPos(editor, hover.el);
+    if (pos == null) return;
+    const node = editor.state.doc.nodeAt(pos);
+    if (!node) return;
+    const at = pos + node.nodeSize;
+    // An empty paragraph: type / in it. Otherwise a new paragraph below with / in it, opening the menu
+    if (node.type.name === "paragraph" && !node.textContent) editor.chain().focus().setTextSelection(pos + 1).insertContent("/").run();
+    else editor.chain().focus().insertContentAt(at, { type: "paragraph" }).setTextSelection(at + 1).insertContent("/").run();
+  };
+
+  const dragStart = (e: React.DragEvent) => {
+    if (!hover) return;
+    const pos = blockPos(editor, hover.el);
+    if (pos == null) return;
+    editor.commands.setNodeSelection(pos);
+    const slice = editor.state.selection.content();
+    (editor.view as unknown as { dragging: unknown }).dragging = { slice, move: true };
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("text/plain", hover.el.textContent ?? "");
+    e.dataTransfer.setDragImage(hover.el, 0, 0);
+  };
+
+  const openMenu = () => {
+    if (!hover) return;
+    const pos = blockPos(editor, hover.el);
+    if (pos == null) return;
+    editor.commands.setNodeSelection(pos);
+    setMenuAt({ pos, top: hover.top + 26 });
+  };
+
+  return (
+    <div ref={wrap}>
+      {hover && (
+        <div className="note-handle absolute -left-[52px] z-10 flex items-center" style={{ top: hover.top }}>
+          <button type="button" title="在下面加一块" onMouseDown={(e) => e.preventDefault()} onClick={add} className="flex size-6 items-center justify-center rounded-sm text-muted-foreground/70 hover:bg-accent hover:text-foreground">
+            <Plus className="size-4" />
+          </button>
+          <button
+            type="button"
+            title="拖动移动，点击打开菜单"
+            draggable
+            onDragStart={dragStart}
+            onDragEnd={() => setHover(null)}
+            onMouseDown={(e) => e.stopPropagation()}
+            onClick={openMenu}
+            className="flex h-6 w-5 cursor-grab items-center justify-center rounded-sm text-muted-foreground/70 hover:bg-accent hover:text-foreground active:cursor-grabbing"
+          >
+            <GripVertical className="size-4" />
+          </button>
+        </div>
+      )}
+      {menuAt && <BlockMenu editor={editor} pos={menuAt.pos} top={menuAt.top} onClose={() => (setMenuAt(null), setHover(null))} />}
+    </div>
+  );
+}
+
+function BlockMenu({ editor, pos, top, onClose }: { editor: Editor; pos: number; top: number; onClose: () => void }) {
+  useEffect(() => {
+    const off = (e: MouseEvent) => !(e.target as HTMLElement).closest?.(".note-block-menu") && onClose();
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("mousedown", off);
+    window.addEventListener("keydown", esc);
+    return () => {
+      window.removeEventListener("mousedown", off);
+      window.removeEventListener("keydown", esc);
+    };
+  }, [onClose]);
+  const node = editor.state.doc.nodeAt(pos);
+  const turn = (f: (c: ReturnType<Editor["chain"]>) => ReturnType<Editor["chain"]>) => {
+    f(editor.chain().focus().setTextSelection(pos + 1)).run();
+    onClose();
+  };
+  const textual = node && ["paragraph", "heading"].includes(node.type.name);
+  const row = (label: string, icon: ReactNode, run: () => void, danger?: boolean) => (
+    <button type="button" onClick={run} className={clsx("flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-[13px] hover:bg-accent", danger && "text-bad")}>
+      <span className="text-muted-foreground">{icon}</span>
+      {label}
+    </button>
+  );
+  return (
+    <div className="note-block-menu absolute left-0 z-50 w-52 rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg" style={{ top }} onMouseDown={(e) => e.preventDefault()}>
+      {row("删除", <Trash2 className={ic} />, () => (editor.chain().focus().setNodeSelection(pos).deleteSelection().run(), onClose()), true)}
+      {row("复制一份", <Copy className={ic} />, () => {
+        if (node) editor.chain().focus().insertContentAt(pos + node.nodeSize, node.toJSON()).run();
+        onClose();
+      })}
+      {textual && (
+        <>
+          <div className="mx-1 my-1 border-t" />
+          <div className="px-2 pt-0.5 pb-1 text-[11px] text-muted-foreground">转成</div>
+          {row("正文", <Type className={ic} />, () => turn((c) => c.setParagraph()))}
+          {row("标题 1", <Heading1 className={ic} />, () => turn((c) => c.setHeading({ level: 1 })))}
+          {row("标题 2", <Heading2 className={ic} />, () => turn((c) => c.setHeading({ level: 2 })))}
+          {row("标题 3", <Heading3 className={ic} />, () => turn((c) => c.setHeading({ level: 3 })))}
+          {row("无序列表", <List className={ic} />, () => turn((c) => c.toggleBulletList()))}
+          {row("待办", <ListChecks className={ic} />, () => turn((c) => c.toggleTaskList()))}
+          {row("引用", <Quote className={ic} />, () => turn((c) => c.toggleBlockquote()))}
+        </>
+      )}
+    </div>
+  );
+}
+
+// ---- the selection bar ----
+
+function SelectionBar({ editor, host }: { editor: Editor; host: React.RefObject<HTMLDivElement | null> }) {
+  const { from, to, empty } = editor.state.selection;
+  const isText = !empty && editor.state.selection.constructor.name !== "NodeSelection" && editor.isFocused;
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
+  useLayoutEffect(() => {
+    if (!isText) return setPos(null);
+    try {
+      const a = editor.view.coordsAtPos(from);
+      const b = editor.view.coordsAtPos(to);
+      const h = host.current!.getBoundingClientRect();
+      setPos({ left: Math.max(0, (a.left + b.left) / 2 - 90 - h.left), top: Math.min(a.top, b.top) - 40 - h.top });
+    } catch {
+      setPos(null);
+    }
+  }, [editor, from, to, isText, host]);
+  if (!isText || !pos) return null;
+  const c = () => editor.chain().focus();
+  const items = [
+    { k: "b", icon: Bold, on: editor.isActive("bold"), run: () => c().toggleBold().run(), t: "粗体" },
+    { k: "i", icon: Italic, on: editor.isActive("italic"), run: () => c().toggleItalic().run(), t: "斜体" },
+    { k: "s", icon: Strikethrough, on: editor.isActive("strike"), run: () => c().toggleStrike().run(), t: "删除线" },
+    { k: "c", icon: Code, on: editor.isActive("code"), run: () => c().toggleCode().run(), t: "行内代码" },
+    {
+      k: "l",
+      icon: Link2,
+      on: editor.isActive("link"),
+      t: "链接",
+      run: () => {
+        if (editor.isActive("link")) return c().unsetLink().run();
+        const href = window.prompt("链接地址（另一篇笔记用 [[ ）");
+        if (href) c().setLink({ href }).run();
+      },
+    },
+  ];
+  return (
+    <div className="absolute z-40 flex items-center gap-0.5 rounded-lg border bg-popover p-0.5 shadow-lg" style={pos} onMouseDown={(e) => e.preventDefault()}>
+      {items.map(({ k, icon: Icon, on, run, t }) => (
+        <button key={k} type="button" title={t} onClick={run} className={clsx("flex size-7 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground", on && "bg-accent text-foreground")}>
+          <Icon className="size-4" />
+        </button>
+      ))}
+    </div>
+  );
+}

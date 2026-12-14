@@ -1,0 +1,44 @@
+// A page's menu (its ⋯ in the tree and on the page): a page under it, a copy, delete.
+
+import { useEffect, useRef } from "react";
+import { Copy, Plus, Trash2 } from "lucide-react";
+import clsx from "clsx";
+import { run } from "../../lib/gerdr";
+import type { Note } from "../../lib/notes";
+
+export function PageMenu({ id, onClose, onOpen, onRemoved, className }: { id: string; onClose: () => void; onOpen: (id: string) => void; onRemoved: () => void; className?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const off = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && onClose();
+    window.addEventListener("mousedown", off);
+    return () => window.removeEventListener("mousedown", off);
+  }, [onClose]);
+  const item = (label: string, icon: React.ReactNode, f: () => void, danger?: boolean) => (
+    <button
+      onClick={() => {
+        onClose();
+        f();
+      }}
+      className={clsx("flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-[13px] hover:bg-accent", danger && "text-bad")}
+    >
+      {icon}
+      {label}
+    </button>
+  );
+  return (
+    <div ref={ref} className={clsx("absolute right-0 z-50 mt-1 w-44 rounded-lg border bg-popover p-1 shadow-lg", className)}>
+      {item("新建子页面", <Plus className="size-3.5" />, async () => onOpen((await run<Note>("notes.save", { title: "", parent: id })).id))}
+      {item("复制一份", <Copy className="size-3.5" />, async () => onOpen((await run<Note>("notes.duplicate", { id })).id))}
+      {item(
+        "删除",
+        <Trash2 className="size-3.5" />,
+        async () => {
+          if (!window.confirm("删掉这篇和它下面的所有页面？（会进系统废纸篓）")) return;
+          await run("notes.remove", { id });
+          onRemoved();
+        },
+        true,
+      )}
+    </div>
+  );
+}

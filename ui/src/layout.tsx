@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { Bookmark, FileText, FolderOpen, PenLine, UserRound } from "lucide-react";
+import { Bookmark, FileText, FolderOpen, NotebookPen, PenLine, UserRound } from "lucide-react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import clsx from "clsx";
 import { onShowSession, PhoneBar, usePhoneMenu } from "@gerdr/core";
@@ -16,6 +16,7 @@ import { CodeHooks, Side } from "./components/Side";
 // there opens in a pane on the right, the content without the list again beside it.
 const MENU = [
   { to: "/", label: "内容", icon: FileText, end: true },
+  { to: "/notes", label: "笔记", icon: NotebookPen, end: false },
   { to: "/favorites", label: "收藏夹", icon: Bookmark, end: false },
   { to: "/library", label: "资料库", icon: FolderOpen, end: true },
   { to: "/writing", label: "写法", icon: PenLine, end: true },
@@ -66,7 +67,7 @@ function Frame({ own }: { own: boolean }) {
   const path = useLocation().pathname;
   // 内容 stays lit on a content's own page (/c/<id>)
   const inContents = path === "/" || path.startsWith("/c/");
-  const active = (to: string) => (to === "/" ? inContents : to === "/favorites" ? path === to || path.startsWith("/f/") : path === to);
+  const active = (to: string) => (to === "/" ? inContents : to === "/favorites" ? path === to || path.startsWith("/f/") : to === "/notes" ? path === to || path.startsWith("/n/") : path === to);
   const wide = useWide();
   return (
     <div className="flex h-full">

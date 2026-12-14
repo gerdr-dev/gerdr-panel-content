@@ -112,3 +112,48 @@
     /* No antialiased (grayscale smoothing), same as Gerdr's own UI: on macOS it thins glyphs, so text reads lighter and blurrier. */
   }
 }
+
+/* 笔记 (components/notes/NoteEditor.tsx): on top of Gerdr's own .gerdr-editor rules (the artifacts folder's editor) */
+.note-editor .ProseMirror {
+  min-height: 40vh;
+  font-size: 15px;
+}
+.note-editor .ProseMirror :is(p, h1, h2, h3, h4).is-empty::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+  color: color-mix(in oklch, var(--muted-foreground) 55%, transparent);
+}
+/* A link to another page ([title](n7.md)): a page chip, not a web link */
+.note-editor .ProseMirror a[href$=".md"] {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--border);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.note-editor .ProseMirror a[href$=".md"]::before {
+  content: "📄";
+  font-size: 0.85em;
+  margin-right: 0.2em;
+  text-decoration: none;
+  display: inline-block;
+}
+.note-editor .ProseMirror a {
+  cursor: pointer;
+}
+.note-editor .ProseMirror > .ProseMirror-selectednode {
+  border-radius: 4px;
+  background: color-mix(in oklch, var(--brand) 12%, transparent);
+  outline: none;
+}
+.note-editor .ProseMirror ::selection {
+  background: color-mix(in oklch, var(--brand) 25%, transparent);
+}
+.note-editor .ProseMirror ul[data-type="taskList"] input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--brand);
+  cursor: pointer;
+}

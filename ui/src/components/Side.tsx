@@ -1,12 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
-import { Bookmark, FolderOpen, PenLine, Plus, Search, Sparkles, UserRound } from "lucide-react";
+import { Bookmark, FileText, FolderOpen, LayoutList, PenLine, Plus, Search, Sparkles, UserRound } from "lucide-react";
 import clsx from "clsx";
+import * as core from "@gerdr/core";
 import { onShowSession, useSession, useSessions, useUnread } from "@gerdr/core";
 import { project, run } from "../lib/gerdr";
 import { STATUS_LABEL, STATUS_TONE, useRun, type Content } from "../lib/data";
 import { useOpenPanelPage } from "../lib/place";
 import { CodeRow, newCodeTab, Section, showInCodeView, Stack, useCodeDirs, useCodeNoun, useCodeOrder, useCodeOverview, useCodeRows, useCodeStart } from "../lib/code";
 import { NewContent } from "./NewContent";
+import { NoteTree } from "./notes/NoteTree";
+import { notePath, untitled, useNotes } from "../lib/notes";
+import { run as runFn } from "../lib/gerdr";
 
 // The panel's two lists, each a part of its own (ui.json "parts"), so a composed panel lays them out as the person
 // wants (2026-12-10: "新建一个看板，然后使用内容看板的组件（对话列表 + 文章列表）来组合成我想要的 ui 结构"):
@@ -65,7 +69,28 @@ export function CodeHooks() {
   useCodeOrder(order);
   useCodeOverview(order);
   useEffect(() => onShowSession(project, (s) => showInCodeView(s)), []);
+  useNoteSearch();
   return null;
+}
+
+// Through the namespace: a Gerdr without it would stop the page from loading on a named import
+const useSearchItems = ((core as Record<string, unknown>).useSearchItems as ((items: unknown[], o?: { heading?: string }) => void) | undefined) ?? (() => {});
+
+/** Every note page in ⌘K, under 笔记. */
+function useNoteSearch() {
+  const { list, byId } = useNotes();
+  const open = useOpenPanelPage();
+  useSearchItems(
+    list.map((n) => ({
+      id: n.id,
+      label: untitled(n),
+      detail: n.type,
+      keywords: [n.description, ...(n.tags ?? []), n.parent ? untitled(byId.get(n.parent)) : ""].join(" "),
+      icon: n.icon ? <span className="w-4 text-center">{n.icon}</span> : <FileText className="size-4" />,
+      onSelect: () => open(notePath(n.id)),
+    })),
+    { heading: "笔记" },
+  );
 }
 
 /**
@@ -76,10 +101,13 @@ export function CodeHooks() {
 export function Side() {
   const [creating, setCreating] = useState(false);
   const start = useStartChat();
+  const openPage = useOpenPanelPage();
+  const newNote = async () => openPage(notePath((await runFn<{ id: string }>("notes.save", { title: "" })).id));
   if (!Stack || !Section)
     return (
       <div className="flex h-full min-h-0 flex-col">
         <Contents className="min-h-0 flex-1 basis-0" titled flush />
+        <NoteTree className="min-h-0 flex-1 basis-0 border-t pt-1" flush />
         <Chats className="min-h-0 flex-1 basis-0 border-t" titled flush />
       </div>
     );
@@ -87,6 +115,20 @@ export function Side() {
     <Stack id="side">
       <Section id="contents" title="内容" actions={<AddButton title="新建内容" onClick={() => setCreating(true)} />}>
         <Contents className="absolute inset-0" places flush creating={creating} onCreating={setCreating} />
+      </Section>
+      <Section
+        id="notes"
+        title="笔记"
+        actions={
+          <span className="flex items-center gap-0.5">
+            <IconButton title="所有笔记" onClick={() => openPage("/notes")}>
+              <LayoutList className="size-3.5" />
+            </IconButton>
+            <AddButton title="新建一页" onClick={newNote} />
+          </span>
+        }
+      >
+        <NoteTree className="absolute inset-0" flush />
       </Section>
       <Section id="chats" title="对话" actions={<AddButton title="新对话（⌘T）" onClick={start} />}>
         <Chats className="absolute inset-0" noAdd flush />
@@ -248,6 +290,14 @@ function Head({ label, onAdd, addTitle }: { label: string; onAdd: () => void; ad
       <span className="flex-1">{label}</span>
       <AddButton title={addTitle} onClick={onAdd} />
     </div>
+  );
+}
+
+function IconButton({ title, onClick, children }: { title: string; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button onClick={onClick} title={title} aria-label={title} className="flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground">
+      {children}
+    </button>
   );
 }
 

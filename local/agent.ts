@@ -5,8 +5,39 @@ import { addPost, createBare, edit } from "./contents";
 import { list as writingList, read as writingRead, save as writingSave } from "./writing";
 import { FAV_STATUSES, favFolderOf, favoriteOfSession, findFav, loadFavorites } from "./_favorites";
 import { add as favAdd, edit as favEdit } from "./favorites";
+import { get as noteGet, list as noteList, save as noteSave, search as noteSearch } from "./notes";
 
 export const tools = {
+  note_search: {
+    description:
+      "Search the user's notes (笔记: how they write for each platform, how they take pieces apart, operations / video notes per product, ideas, what earlier work taught). Every word of q must match the title, description, tags, type or text; type / tag narrow it; no q lists the newest. Returns each page's id, title, type, tags, description, a snippet and its file path. Search before writing or deciding something the user may have a way for.",
+    input: {
+      type: "object",
+      properties: { q: { type: "string" }, type: { type: "string", description: "写法 / 拆解 / 运营 / 视频 / 灵感 …" }, tag: { type: "string" }, limit: { type: "number" } },
+    },
+  },
+  note_read: {
+    description: "Read one note page (its properties and Markdown text) and the titles of the pages under it. Pass its etag to note_write when changing it.",
+    input: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
+  },
+  note_write: {
+    description:
+      "Create a note page (no id) or change one (only the fields given change; body replaces the whole text, so read it first and pass the etag). Write what is worth keeping for later work: a way of doing something the user confirmed, what a teardown found, a lesson. Keep one subject per page, put it under the page it belongs to (parent), and give it a one-line description saying what is in it (search shows it). Link other pages as [title](n7.md).",
+    input: {
+      type: "object",
+      properties: {
+        id: { type: "string" },
+        title: { type: "string" },
+        body: { type: "string", description: "the page in Markdown" },
+        parent: { type: "string", description: "the page it goes under (an id); leave out for the top level" },
+        type: { type: "string" },
+        tags: { type: "array", items: { type: "string" } },
+        description: { type: "string" },
+        icon: { type: "string", description: "one emoji" },
+        etag: { type: "string" },
+      },
+    },
+  },
   writing_read: {
     description:
       "Read one of the user's writing preferences (写法) as they have it now: name is 写作偏好 (general) or a platform (小红书, 抖音, 公众号…). Leave name out to list them. Returns the text and an etag for writing_update.",
@@ -156,10 +187,27 @@ export function favorite_list(_: unknown, ctx: Ctx) {
     .map((x) => ({ id: x.id, title: x.title, url: x.url, status: x.status, summary: x.summary, tags: x.tags, folder: favFolderOf(ctx, x).path }));
 }
 
+export function note_search(input: { q?: string; type?: string; tag?: string; limit?: number }, ctx: Ctx) {
+  return noteSearch(input, ctx).map(({ score: _, created: __, order: ___, ...h }) => h);
+}
+
+export function note_read(input: { id: string }, ctx: Ctx) {
+  const n = noteGet(input, ctx);
+  const children = noteList(null, ctx)
+    .filter((m) => m.parent === n.id)
+    .map((m) => ({ id: m.id, title: m.title, description: m.description }));
+  return { ...n, children };
+}
+
+export function note_write(input: Parameters<typeof noteSave>[0], ctx: Ctx) {
+  const n = noteSave({ ...input, ...(input.id ? {} : { by: "ai" as const }) }, ctx);
+  return { id: n.id, title: n.title, etag: n.etag, path: n.path, gerdrCard: { title: `${input.id ? "改了" : "记下了"}笔记：${n.title || n.id}`, body: n.description ?? "", tone: "ok" } };
+}
+
 /** Told to each conversation of ours when its agent starts: where it is and what it works on (survives /clear). */
 export function instructions(_: unknown, ctx: Ctx) {
   const root = contentsRoot(ctx);
-  const where = `你是内容面板里的一段对话，工作目录是 ${root}：用户的每条内容（文章、图文、视频……）一个按编号起名的文件夹（c3/），里面的 稿子.md 是这条内容的要求。消息前面附的「正在看」（<gerdr-screen>）是用户发话时开着的那条内容和文件，「这篇」「这段」「这个文件」指的就是它。做法见 content-studio skill。`;
+  const where = `你是内容面板里的一段对话，工作目录是 ${root}：用户的每条内容（文章、图文、视频……）一个按编号起名的文件夹（c3/），里面的 稿子.md 是这条内容的要求。消息前面附的「正在看」（<gerdr-screen>）是用户发话时开着的那条内容和文件，「这篇」「这段」「这个文件」指的就是它。做法见 content-studio skill。用户的笔记（各平台写法、拆解方法、运营和视频笔记、灵感）用 note_search / note_read 查，动手前先查有没有相关的；用户确认过的做法、拆解得出的结论用 note_write 记成笔记。`;
   const fav = favoriteOfSession(ctx, ctx.caller.session);
   if (fav)
     return `你是内容面板里拆解一条收藏的对话：收藏 ${fav.id}「${fav.title}」，文件夹 ${favFolderOf(ctx, fav).path}，用户的原话和链接在里面的 原文.md，拆解写在 拆解.md。做法见 collect-analysis skill；拆解有了新结论就用 favorite_update 写回 title / summary / tags，做完把 status 设成 done。`;
