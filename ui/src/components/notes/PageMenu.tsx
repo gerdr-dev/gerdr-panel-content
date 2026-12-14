@@ -1,6 +1,7 @@
 // A page's menu (its ⋯ in the tree and on the page): a page under it, its link, a copy, delete.
 
 import { useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { Copy, Link2, Plus, Trash2 } from "lucide-react";
 import { toast } from "@gerdr/core";
 import clsx from "clsx";
@@ -8,7 +9,22 @@ import { run } from "../../lib/gerdr";
 import { copyNoteLink, type Note } from "../../lib/notes";
 import { confirmDialog } from "../ask";
 
-export function PageMenu({ id, onClose, onOpen, onRemoved, className }: { id: string; onClose: () => void; onOpen: (id: string) => void; onRemoved: () => void; className?: string }) {
+/** at: drawn over everything at that point (from a list that clips what overflows it); else under its button. */
+export function PageMenu({
+  id,
+  onClose,
+  onOpen,
+  onRemoved,
+  className,
+  at,
+}: {
+  id: string;
+  onClose: () => void;
+  onOpen: (id: string) => void;
+  onRemoved: () => void;
+  className?: string;
+  at?: { left: number; top: number };
+}) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const off = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && onClose();
@@ -27,8 +43,13 @@ export function PageMenu({ id, onClose, onOpen, onRemoved, className }: { id: st
       {label}
     </button>
   );
-  return (
-    <div ref={ref} className={clsx("absolute right-0 z-50 mt-1 w-44 rounded-lg border bg-popover p-1 shadow-lg", className)}>
+  const box = (
+    <div
+      ref={ref}
+      className={clsx("z-50 w-44 rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg", at ? "fixed" : "absolute right-0 mt-1", className)}
+      style={at}
+      onClick={(e) => e.stopPropagation()}
+    >
       {item("新建子页面", <Plus className="size-3.5" />, async () => onOpen((await run<Note>("notes.save", { title: "", parent: id })).id))}
       {item("复制链接", <Link2 className="size-3.5" />, () =>
         copyNoteLink(id, (nid) => run<Note>("notes.get", { id: nid })).then(
@@ -49,4 +70,5 @@ export function PageMenu({ id, onClose, onOpen, onRemoved, className }: { id: st
       )}
     </div>
   );
+  return at ? createPortal(box, document.body) : box;
 }

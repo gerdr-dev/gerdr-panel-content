@@ -129,7 +129,7 @@ function Row(p: {
   onDrop: (w: Drop["where"]) => void;
   onOpenPage: (id: string) => void;
 }) {
-  const [menu, setMenu] = useState(false);
+  const [menu, setMenu] = useState<{ left: number; top: number } | null>(null);
   const where = (e: React.DragEvent): Drop["where"] => {
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
     const y = (e.clientY - r.top) / r.height;
@@ -178,18 +178,18 @@ function Row(p: {
       </span>
       <span className={clsx("min-w-0 flex-1 truncate", !p.n.title && "text-muted-foreground")}>{untitled(p.n)}</span>
       <span className={clsx("flex shrink-0 items-center", !menu && "invisible group-hover/row:visible")}>
-        <button title="更多" onClick={(e) => (e.stopPropagation(), setMenu((m) => !m))} className="flex size-5 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent">
+        <button title="更多" onClick={(e) => {
+            e.stopPropagation();
+            const r = e.currentTarget.getBoundingClientRect();
+            setMenu((m) => (m ? null : { left: Math.min(r.left, window.innerWidth - 184), top: r.bottom + 4 }));
+          }} className="flex size-5 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent">
           <MoreHorizontal className="size-3.5" />
         </button>
         <button title="在里面加一页" onClick={(e) => (e.stopPropagation(), p.onAdd())} className="flex size-5 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent">
           <Plus className="size-3.5" />
         </button>
       </span>
-      {menu && (
-        <div onClick={(e) => e.stopPropagation()}>
-          <PageMenu id={p.n.id} className="top-6" onClose={() => setMenu(false)} onOpen={p.onOpenPage} onRemoved={() => {}} />
-        </div>
-      )}
+      {menu && <PageMenu id={p.n.id} at={menu} onClose={() => setMenu(null)} onOpen={p.onOpenPage} onRemoved={() => {}} />}
     </div>
   );
 }
