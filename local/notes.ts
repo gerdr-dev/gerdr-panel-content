@@ -202,7 +202,12 @@ export function profile(_: unknown, ctx: Ctx) {
 /** 我的定位 for an agent's prompt: the page's text; says so when it's empty. */
 export function positioning(ctx: Ctx): string {
   const n = readNote(ctx, profilePage(ctx));
-  const text = (n?.body ?? "").replace(/^##[^\n]*\n\s*(?=##|$)/gm, "").trim();
+  // Headings with nothing under them (a field left empty) are left out
+  const text = (n?.body ?? "")
+    .split(/\n(?=#{1,6} )/)
+    .filter((part) => !/^#{1,6} [^\n]*\s*$/.test(part))
+    .join("\n")
+    .trim();
   return text || "（用户还没写「我的定位」那页：照常识做，回复里提醒一句去内容里的「我的定位」写。）";
 }
 
