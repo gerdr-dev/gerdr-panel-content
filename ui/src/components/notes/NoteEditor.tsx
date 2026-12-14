@@ -11,7 +11,7 @@
  * a version conflict, so a different version here would mix two). Everything tiptap comes from @tiptap/react and the
  * extension packages, never @tiptap/core directly: a second copy of core under another URL breaks it.
  */
-import { EditorContent, Extension, mergeAttributes, useEditor, type Editor } from "@tiptap/react";
+import { EditorContent, Extension, mergeAttributes, Node as TNode, useEditor, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Link from "@tiptap/extension-link";
 import { Markdown } from "@tiptap/markdown";
@@ -49,6 +49,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import clsx from "clsx";
 import { noteOfHref, noteOfPath, untitled, type NoteMeta } from "../../lib/notes";
 import { promptDialog } from "../ask";
+import { PageMenu } from "./PageMenu";
 
 // ---- Markdown written as people write it (from core MdEditor.tsx: keep the two in step) ----
 
@@ -121,6 +122,9 @@ type MenuState = {
 
 const ic = "size-4";
 
+/** A page link as the editor inserts it: one block (pageRef) showing the page's title, not text to type in. */
+const pageRef = (n: { id: string; title?: string }) => ({ type: "pageRef", attrs: { id: n.id, title: n.title ?? "" } });
+
 function blockCommands(opts: { onSubpage: () => Promise<{ id: string; title: string } | null>; onOpen: (id: string) => void }): Cmd[] {
   const c = (e: Editor, r: Range) => e.chain().focus().deleteRange(r);
   return [
@@ -156,7 +160,7 @@ function blockCommands(opts: { onSubpage: () => Promise<{ id: string; title: str
         c(e, r).run();
         void opts.onSubpage().then((n) => {
           if (!n) return;
-          e.chain().focus().insertContent([{ type: "paragraph", content: [{ type: "text", text: n.title || "未命名", marks: [{ type: "link", attrs: { href: `${n.id}.md` } }] }] }]).run();
+          e.chain().focus().insertContent([{ type: "paragraph", content: [pageRef(n)] }]).run();
           // Straight into the new page, as Notion does (the link above is saved first: onOpenNote flushes)
           opts.onOpen(n.id);
         });
@@ -202,6 +206,10 @@ export default function NoteEditor({
   sub.current = onSubpage;
   const pageList = useRef(pages);
   pageList.current = pages;
+  const [refMenu, setRefMenu] = useState<{ id: string; left: number; top: number } | null>(null);
+  // Page blocks redraw their titles when the page list changes (a page renamed here, elsewhere, by an agent)
+  const refViews = useMemo(() => new Set<() => void>(), []);
+  useEffect(() => refViews.forEach((d) => d()), [pages, refViews]);
 
   // The open menu (/ or [[), driven by the suggestion plugins through refs (they're made once)
   const [menu, setMenu] = useState<MenuState | null>(null);
@@ -289,10 +297,7 @@ export default function NoteEditor({
                 .chain()
                 .focus()
                 .deleteRange(range)
-                .insertContent([
-                  { type: "text", text: untitled(n), marks: [{ type: "link", attrs: { href: `${n.id}.md` } }] },
-                  { type: "text", text: " " },
-                ])
+                .insertContent([pageRef(n), { type: "text", text: " " }])
                 .run();
             },
             render: renderer("page") as never,
@@ -300,10 +305,56 @@ export default function NoteEditor({
         ];
       },
     });
+    // A link to another page, as Notion's: one block that always shows the page's title (from the page list, live as
+    // pages are renamed), never text typed into (the person, 2026-12-14: 做成整块). In the file it is [title](n7.md), the
+    // title written at save time (and kept current by notes.save when the page is renamed)
+    const titleOf = (id: string, fallback: string) => {
+      const n = pageList.current.find((p) => p.id === id);
+      return n ? untitled(n) : fallback || "未命名";
+    };
+    const PageRef = TNode.create({
+      name: "pageRef",
+      group: "inline",
+      inline: true,
+      atom: true,
+      selectable: true,
+      addAttributes: () => ({ id: { default: null }, title: { default: "" } }),
+      // A copied page link (复制链接, <a href="n7.md">) pastes as one; above the link mark's rule
+      parseHTML: () => [
+        {
+          tag: "a[href]",
+          priority: 60,
+          getAttrs: (el: HTMLElement) => {
+            const id = noteOfHref(el.getAttribute("href"));
+            return id ? { id, title: el.textContent ?? "" } : false;
+          },
+        },
+      ],
+      renderHTML: ({ node }) => ["a", { href: `${node.attrs.id}.md` }, titleOf(node.attrs.id, node.attrs.title)],
+      renderMarkdown: (node: Json) => `[${titleOf(node.attrs?.id, node.attrs?.title).replace(/([\\[\]])/g, "\\$1")}](${node.attrs?.id}.md)`,
+      addNodeView: () => ({ node }) => {
+        const a = document.createElement("a");
+        a.href = `${node.attrs.id}.md`;
+        a.contentEditable = "false";
+        const draw = () => (a.textContent = titleOf(node.attrs.id, node.attrs.title));
+        draw();
+        refViews.add(draw);
+        return { dom: a, destroy: () => void refViews.delete(draw) };
+      },
+    } as never);
     return [
       StarterKit.configure({ link: false }),
-      // Not inclusive: typing right after a link (a page's title) writes plain text, not more of the link
-      Link.extend({ inclusive: () => false }).configure({ openOnClick: false, autolink: true }),
+      // Not inclusive: typing right after a link writes plain text, not more of the link. A link to a page reads as a
+      // page block (PageRef)
+      Link.extend({
+        inclusive: () => false,
+        parseMarkdown: (token: { href: string; title?: string; text?: string; tokens?: unknown[] }, h: Helpers) => {
+          const id = noteOfHref(token.href);
+          if (id) return pageRef({ id, title: token.text ?? "" });
+          return h.applyMark("link", h.parseInline(token.tokens || []), { href: token.href, title: token.title || null });
+        },
+      } as never).configure({ openOnClick: false, autolink: true }),
+      PageRef,
       Markdown.configure({ markedOptions: { gfm: true } }),
       mdTweaks,
       Image.extend({
@@ -346,9 +397,19 @@ export default function NoteEditor({
         if (!n) return false;
         const ed = editorRef.current;
         if (!ed) return false;
-        ed.chain().focus().insertContent([{ type: "text", text: untitled(n), marks: [{ type: "link", attrs: { href: `${n.id}.md` } }] }, { type: "text", text: " " }]).run();
+        ed.chain().focus().insertContent([pageRef(n), { type: "text", text: " " }]).run();
         void view;
         return true;
+      },
+      // Right click on a page block: that page's menu (copy its link, a page under it, delete…)
+      handleDOMEvents: {
+        contextmenu: (_view, event) => {
+          const id = noteOfHref((event.target as HTMLElement | null)?.closest?.("a")?.getAttribute("href"));
+          if (!id) return false;
+          event.preventDefault();
+          setRefMenu({ id, left: Math.min(event.clientX, window.innerWidth - 184), top: event.clientY });
+          return true;
+        },
       },
       handleClick: (_view, _pos, event) => {
         // Only a plain left click opens a link: a right click (or ⌃-click, the Mac's right click) is for the menu
@@ -384,6 +445,7 @@ export default function NoteEditor({
     <div className="relative" ref={root}>
       <BlockHandle editor={editor} />
       <EditorContent editor={editor} className="gerdr-editor note-editor" />
+      {refMenu && <PageMenu id={refMenu.id} at={{ left: refMenu.left, top: refMenu.top }} onClose={() => setRefMenu(null)} onOpen={(id) => open.current(id)} onRemoved={() => {}} />}
       {/* The space under the text, as in Notion: a click there writes on a new empty line at the end (the last one
           when it is empty already), instead of only reaching the end of the last line */}
       <div

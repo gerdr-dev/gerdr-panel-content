@@ -164,6 +164,10 @@ function Row(p: {
         p.onDrop(where(e));
       }}
       onClick={p.onOpen}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        setMenu({ left: Math.min(e.clientX, window.innerWidth - 184), top: e.clientY });
+      }}
       className={clsx(
         "group/row relative flex h-7 cursor-pointer items-center gap-1 rounded-md pr-1 text-[13px] hover:bg-accent/70",
         p.on && "bg-accent font-medium",

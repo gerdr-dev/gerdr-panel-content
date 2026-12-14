@@ -363,6 +363,8 @@ function Props({ cur, onChange }: { cur: NoteMeta; onChange: (p: Patch, now?: bo
 }
 
 function Children({ kids, onOpen, onAdd }: { kids: NoteMeta[]; onOpen: (id: string) => void; onAdd: () => void }) {
+  // Right click on a row: the page's menu at the pointer (the person, 2026-12-14: 这里加上右键菜单)
+  const [menu, setMenu] = useState<{ n: NoteMeta; left: number; top: number } | null>(null);
   return (
     <div className="mt-2 border-t pt-3">
       <div className="mb-1 flex items-center gap-2 text-[12px] text-muted-foreground">
@@ -373,12 +375,21 @@ function Children({ kids, onOpen, onAdd }: { kids: NoteMeta[]; onOpen: (id: stri
         </button>
       </div>
       {kids.map((k) => (
-        <button key={k.id} onClick={() => onOpen(k.id)} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[14px] hover:bg-accent">
+        <button
+          key={k.id}
+          onClick={() => onOpen(k.id)}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            setMenu({ n: k, left: Math.min(e.clientX, window.innerWidth - 184), top: e.clientY });
+          }}
+          className={clsx("flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[14px] hover:bg-accent", menu?.n.id === k.id && "bg-accent")}
+        >
           {k.icon ? <span className="w-5 text-center">{k.icon}</span> : <FileText className="size-4 text-muted-foreground" />}
           <span className="truncate underline decoration-border underline-offset-4">{untitled(k)}</span>
           {k.description && <span className="min-w-0 flex-1 truncate text-[12px] text-muted-foreground">{k.description}</span>}
         </button>
       ))}
+      {menu && <PageMenu id={menu.n.id} work={!!menu.n.content} at={{ left: menu.left, top: menu.top }} onClose={() => setMenu(null)} onOpen={onOpen} onRemoved={() => {}} />}
     </div>
   );
 }
