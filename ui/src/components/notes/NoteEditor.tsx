@@ -275,6 +275,11 @@ export default function NoteEditor({
   change.current = onChange;
   const selfId = useRef(self);
   selfId.current = self;
+  // A page link clicked: open it, or say it was deleted
+  const openRef = useRef((id: string) => {
+    if (pageList.current.length && !pageList.current.some((p) => p.id === id) && id !== selfId.current) toast("这页已经删了");
+    else open.current(id);
+  });
   const open = useRef(onOpenNote);
   open.current = onOpenNote;
   const sub = useRef(onSubpage);
@@ -407,10 +412,39 @@ export default function NoteEditor({
       ],
       renderHTML: ({ node }) => ["a", { href: `${node.attrs.id}.md` }, titleOf(node.attrs.id, node.attrs.title)],
       renderMarkdown: (node: Json) => `[${titleOf(node.attrs?.id, node.attrs?.title).replace(/([\\[\]])/g, "\\$1")}](${node.attrs?.id}.md)`,
-      addNodeView: () => ({ node }) => {
+      addNodeView: () => ({ node, getPos, editor: ed }) => {
         const a = document.createElement("a");
         a.href = `${node.attrs.id}.md`;
         a.contentEditable = "false";
+        a.draggable = false;
+        // Pressed and dragged, it starts a selection as text would (the browser can't start one in a non-editable
+        // element, it dragged the link: the person, 2026-12-14 录屏, 鼠标在 icon 上不能框选); pressed and let go, it opens
+        a.addEventListener("mousedown", (e) => {
+          if (e.button !== 0 || e.shiftKey || e.ctrlKey) return;
+          e.preventDefault();
+          const view = (ed as Editor).view;
+          const at = typeof getPos === "function" ? getPos() : undefined;
+          if (at == null) return;
+          const sx = e.clientX;
+          const sy = e.clientY;
+          let moved = false;
+          const move = (ev: MouseEvent) => {
+            if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 4) return;
+            moved = true;
+            const hit = view.posAtCoords({ left: ev.clientX, top: ev.clientY });
+            if (!hit) return;
+            const anchor = hit.pos >= at ? at : at + node.nodeSize;
+            view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, anchor, hit.pos)));
+          };
+          const up = () => {
+            window.removeEventListener("mousemove", move);
+            window.removeEventListener("mouseup", up);
+            if (moved) return view.focus();
+            openRef.current(node.attrs.id);
+          };
+          window.addEventListener("mousemove", move);
+          window.addEventListener("mouseup", up);
+        });
         // Out of the editable text the browser follows an <a> itself: the whole window went to n7.md (a 404 page when
         // the page was deleted). Opening is handleClick's, as for any page link
         const stop = (e: Event) => e.preventDefault();
@@ -523,12 +557,8 @@ export default function NoteEditor({
         const href = a?.getAttribute("href");
         if (!href) return false;
         const id = noteOfHref(href);
-        if (id && pageList.current.length && !pageList.current.some((p) => p.id === id) && id !== selfId.current) {
-          toast("这页已经删了");
-          return true;
-        }
         if (id) {
-          open.current(id);
+          openRef.current(id);
           return true;
         }
         if (/^https?:\/\//.test(href)) {
@@ -681,10 +711,68 @@ function BlockHandle({ editor }: { editor: Editor }) {
     else editor.chain().focus().insertContentAt(at, { type: "paragraph" }).setTextSelection(at + 1).insertContent("/").run();
   };
 
+  // A block dragged by its handle is dropped by us, anywhere in the editor's box: between the blocks nearest the
+  // pointer's height, the pointer over the margin on the left or the space under the last block included (the text's
+  // own drop only took the pointer over the text: the person, 2026-12-14 录屏, 拖到最后、鼠标在左侧也要能放)
+  const dragging = useRef<number | null>(null);
+  const [line, setLine] = useState<number | null>(null);
+  useEffect(() => {
+    const host = wrap.current?.parentElement;
+    if (!host) return;
+    const slot = (y: number) => {
+      const kids = Array.from((editor.view.dom as HTMLElement).children) as HTMLElement[];
+      const hr = host.getBoundingClientRect();
+      for (let i = 0; i < kids.length; i++) {
+        const r = kids[i].getBoundingClientRect();
+        if (y < r.top + r.height / 2) return { i, top: r.top - hr.top - 2 };
+      }
+      const last = kids[kids.length - 1];
+      return { i: kids.length, top: last ? last.getBoundingClientRect().bottom - hr.top + 1 : 0 };
+    };
+    const over = (e: DragEvent) => {
+      if (dragging.current == null) return;
+      e.preventDefault();
+      e.stopPropagation(); // not the text's drop cursor too
+      setLine(slot(e.clientY).top);
+    };
+    const drop = (e: DragEvent) => {
+      const from = dragging.current;
+      if (from == null) return;
+      e.preventDefault();
+      e.stopPropagation(); // the text doesn't drop it a second time
+      dragging.current = null;
+      setLine(null);
+      const { state, view } = editor;
+      const node = state.doc.nodeAt(from);
+      if (!node) return;
+      const { i } = slot(e.clientY);
+      const kids = Array.from((view.dom as HTMLElement).children) as HTMLElement[];
+      const at = i < kids.length ? blockPos(editor, kids[i]) : state.doc.content.size;
+      (view as unknown as { dragging: unknown }).dragging = null;
+      if (at == null || (at >= from && at <= from + node.nodeSize)) return;
+      const tr = state.tr.delete(from, from + node.nodeSize);
+      const to = at > from ? at - node.nodeSize : at;
+      tr.insert(to, node);
+      tr.setSelection(NodeSelection.create(tr.doc, to));
+      view.dispatch(tr.scrollIntoView());
+      view.focus();
+    };
+    const end = () => ((dragging.current = null), setLine(null));
+    host.addEventListener("dragover", over, true);
+    host.addEventListener("drop", drop, true);
+    window.addEventListener("dragend", end);
+    return () => {
+      host.removeEventListener("dragover", over, true);
+      host.removeEventListener("drop", drop, true);
+      window.removeEventListener("dragend", end);
+    };
+  }, [editor]);
+
   const dragStart = (e: React.DragEvent) => {
     if (!hover) return;
     const pos = blockPos(editor, hover.el);
     if (pos == null) return;
+    dragging.current = pos;
     editor.commands.setNodeSelection(pos);
     const slice = editor.state.selection.content();
     (editor.view as unknown as { dragging: unknown }).dragging = { slice, move: true };
@@ -725,6 +813,7 @@ function BlockHandle({ editor }: { editor: Editor }) {
           </button>
         </div>
       )}
+      {line != null && <div className="pointer-events-none absolute right-0 left-0 z-10 h-0.5 rounded-full bg-brand" style={{ top: line }} />}
       {menuAt && <BlockMenu editor={editor} pos={menuAt.pos} top={menuAt.top} onClose={() => (setMenuAt(null), setHover(null))} />}
     </div>
   );
