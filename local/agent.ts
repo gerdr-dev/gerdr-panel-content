@@ -2,7 +2,6 @@
 
 import { contentOfSession, contentsRoot, find, folderOf, libraryDir, loadContents, loadProfile, profileText, STATUSES } from "./_store";
 import { addPost, createBare, edit } from "./contents";
-import { list as writingList, read as writingRead, save as writingSave } from "./writing";
 import { FAV_STATUSES, favFolderOf, favoriteOfSession, findFav, loadFavorites } from "./_favorites";
 import { add as favAdd, edit as favEdit } from "./favorites";
 import { get as noteGet, list as noteList, save as noteSave, search as noteSearch } from "./notes";
@@ -36,20 +35,6 @@ export const tools = {
         icon: { type: "string", description: "one emoji" },
         etag: { type: "string" },
       },
-    },
-  },
-  writing_read: {
-    description:
-      "Read one of the user's writing preferences (写法) as they have it now: name is 写作偏好 (general) or a platform (小红书, 抖音, 公众号…). Leave name out to list them. Returns the text and an etag for writing_update.",
-    input: { type: "object", properties: { name: { type: "string" } } },
-  },
-  writing_update: {
-    description:
-      "Save a lasting preference the user stated (\"以后小红书都…\", \"我不喜欢…\") into their writing preferences: the whole new text of that file (read it first with writing_read and pass its etag; change only the part it concerns, usually under 我的偏好). A new platform name creates its file. Not for a request about one content (that goes in its 稿子.md).",
-    input: {
-      type: "object",
-      properties: { name: { type: "string" }, text: { type: "string" }, etag: { type: "string" } },
-      required: ["name", "text"],
     },
   },
   content_info: {
@@ -123,15 +108,6 @@ export const tools = {
     input: { type: "object", properties: {} },
   },
 };
-
-export function writing_read(input: { name?: string }, ctx: Ctx) {
-  return input.name ? writingRead({ name: input.name }, ctx) : writingList(undefined, ctx);
-}
-
-export async function writing_update(input: { name: string; text: string; etag?: string }, ctx: Ctx) {
-  await writingSave(input, ctx);
-  return { ok: true, gerdrCard: { title: `记下了：${input.name}的写法`, body: "在面板的「写法」页能看到和改", tone: "ok" } };
-}
 
 function mine(ctx: Ctx, id?: string) {
   if (id) return find(loadContents(ctx), id);
