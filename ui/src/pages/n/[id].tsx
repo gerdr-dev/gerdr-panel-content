@@ -161,6 +161,7 @@ export default function NotePage() {
           <NoteEditor
             key={`${id}:${shown.v}`}
             value={shown.body}
+            self={id}
             onChange={onBody}
             pages={notes.list.filter((n) => n.id !== id)}
             onOpenNote={(nid) => void flush().then(() => open(notePath(nid)))}

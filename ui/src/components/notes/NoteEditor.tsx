@@ -47,6 +47,7 @@ import {
 } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import clsx from "clsx";
+import { toast } from "@gerdr/core";
 import { noteOfHref, noteOfPath, untitled, type NoteMeta } from "../../lib/notes";
 import { promptDialog } from "../ask";
 import { PageMenu } from "./PageMenu";
@@ -255,7 +256,10 @@ export default function NoteEditor({
   onOpenNote,
   onSubpage,
   onReady,
+  self,
 }: {
+  /** This page's id: a link to itself isn't "deleted" though it isn't in `pages`. */
+  self?: string;
   /** The Markdown when mounted (remount with a key to load another version). */
   value: string;
   /** The Markdown after every edit, and once right after mounting (the normalized form: take it as "unchanged"). */
@@ -269,6 +273,8 @@ export default function NoteEditor({
 }) {
   const change = useRef(onChange);
   change.current = onChange;
+  const selfId = useRef(self);
+  selfId.current = self;
   const open = useRef(onOpenNote);
   open.current = onOpenNote;
   const sub = useRef(onSubpage);
@@ -405,7 +411,17 @@ export default function NoteEditor({
         const a = document.createElement("a");
         a.href = `${node.attrs.id}.md`;
         a.contentEditable = "false";
-        const draw = () => (a.textContent = titleOf(node.attrs.id, node.attrs.title));
+        // Out of the editable text the browser follows an <a> itself: the whole window went to n7.md (a 404 page when
+        // the page was deleted). Opening is handleClick's, as for any page link
+        const stop = (e: Event) => e.preventDefault();
+        a.addEventListener("click", stop);
+        a.addEventListener("auxclick", stop);
+        const draw = () => {
+          a.textContent = titleOf(node.attrs.id, node.attrs.title);
+          const gone = pageList.current.length > 0 && !pageList.current.some((p) => p.id === node.attrs.id) && node.attrs.id !== selfId.current;
+          a.classList.toggle("page-gone", gone);
+          a.title = gone ? "这页已经删了" : "";
+        };
         draw();
         refViews.add(draw);
         return { dom: a, destroy: () => void refViews.delete(draw) };
@@ -507,6 +523,10 @@ export default function NoteEditor({
         const href = a?.getAttribute("href");
         if (!href) return false;
         const id = noteOfHref(href);
+        if (id && pageList.current.length && !pageList.current.some((p) => p.id === id) && id !== selfId.current) {
+          toast("这页已经删了");
+          return true;
+        }
         if (id) {
           open.current(id);
           return true;

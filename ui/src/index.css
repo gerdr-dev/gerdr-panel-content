@@ -125,6 +125,11 @@
   pointer-events: none;
   color: color-mix(in oklch, var(--muted-foreground) 55%, transparent);
 }
+/* A link to a page that was deleted: struck through and faded (a click says so instead of opening) */
+.note-editor .ProseMirror a.page-gone {
+  text-decoration: line-through;
+  opacity: 0.5;
+}
 /* A link to another page ([title](n7.md)): a page chip, not a web link */
 .note-editor .ProseMirror a[href$=".md"] {
   color: inherit;
