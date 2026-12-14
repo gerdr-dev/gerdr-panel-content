@@ -5,6 +5,7 @@ import { Copy, Plus, Trash2 } from "lucide-react";
 import clsx from "clsx";
 import { run } from "../../lib/gerdr";
 import type { Note } from "../../lib/notes";
+import { confirmDialog } from "../ask";
 
 export function PageMenu({ id, onClose, onOpen, onRemoved, className }: { id: string; onClose: () => void; onOpen: (id: string) => void; onRemoved: () => void; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -33,7 +34,7 @@ export function PageMenu({ id, onClose, onOpen, onRemoved, className }: { id: st
         "删除",
         <Trash2 className="size-3.5" />,
         async () => {
-          if (!window.confirm("删掉这篇和它下面的所有页面？（会进系统废纸篓）")) return;
+          if (!(await confirmDialog({ title: "删掉这页？", body: "它下面的页面也一起删，都会进系统废纸篓。", danger: true }))) return;
           await run("notes.remove", { id });
           onRemoved();
         },

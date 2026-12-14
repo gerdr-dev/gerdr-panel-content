@@ -9,6 +9,7 @@ import { ContentList } from "./components/ContentList";
 import { BoxWideProvider, useBoxWide, usePanelPane, useWide } from "./lib/place";
 import { canHostCode, CodeView } from "./lib/code";
 import { CodeHooks, Side } from "./components/Side";
+import { AskHost } from "./components/ask";
 
 // The menu on the left and the page on the right (内容 adds the list of contents between them); below md the menu is a row of tabs above the page.
 // Drawn outside its own screen (a composed panel's block, a split: usePanelPane) there is no menu and no list
@@ -32,10 +33,16 @@ export default function Layout() {
     return (
       <>
         <CodeHooks />
+        <AskHost />
         <CodeView list="replace" sidebar={<Side />} />
       </>
     );
-  return <Paged where={where} />;
+  return (
+    <>
+      <AskHost />
+      <Paged where={where} />
+    </>
+  );
 }
 
 function Paged({ where }: { where: ReturnType<typeof usePanelPane> }) {

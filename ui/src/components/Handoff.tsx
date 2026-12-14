@@ -7,6 +7,7 @@ import { run } from "../lib/gerdr";
 import type { Content, Preset } from "../lib/data";
 import { Button } from "./Button";
 import { Dialog, inputCls } from "./Dialog";
+import { promptDialog } from "./ask";
 
 /**
  * 交给 AI: a request (written, or a saved preset) for this content. "在这条上做" goes to its conversation (a new one
@@ -97,9 +98,9 @@ export function Handoff({ content, onClose, onSent }: { content: Content; onClos
         <button
           className="flex items-center gap-1 text-[12px] text-muted-foreground hover:text-foreground disabled:opacity-40"
           disabled={!note.trim()}
-          onClick={() => {
-            const label = window.prompt("预设叫什么？", note.trim().slice(0, 12));
-            if (label?.trim()) savePresets([...presets, { id: "", label: label.trim(), note: note.trim(), mode }]);
+          onClick={async () => {
+            const label = await promptDialog({ title: "存成预设", body: "以后一点就能用这段要求。", value: note.trim().slice(0, 12), placeholder: "预设叫什么" });
+            if (label) savePresets([...presets, { id: "", label, note: note.trim(), mode }]);
           }}
         >
           <Plus className="size-3" /> 存成预设

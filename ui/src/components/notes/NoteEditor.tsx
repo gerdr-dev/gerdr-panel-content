@@ -47,6 +47,7 @@ import {
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import clsx from "clsx";
 import { noteOfHref, untitled, type NoteMeta } from "../../lib/notes";
+import { promptDialog } from "../ask";
 
 // ---- Markdown written as people write it (from core MdEditor.tsx: keep the two in step) ----
 
@@ -140,9 +141,8 @@ function blockCommands(opts: { onSubpage: () => Promise<{ id: string; title: str
       icon: <ImageIcon className={ic} />,
       words: "image picture tupian",
       run: (e, r) => {
-        const src = window.prompt("图片地址");
-        if (src) c(e, r).setImage({ src }).run();
-        else c(e, r).run();
+        c(e, r).run();
+        void promptDialog({ title: "插入图片", placeholder: "图片地址（https://…）" }).then((src) => src && e.chain().focus().setImage({ src }).run());
       },
     },
     {
@@ -605,8 +605,7 @@ function SelectionBar({ editor, host }: { editor: Editor; host: React.RefObject<
       t: "链接",
       run: () => {
         if (editor.isActive("link")) return c().unsetLink().run();
-        const href = window.prompt("链接地址（另一篇笔记用 [[ ）");
-        if (href) c().setLink({ href }).run();
+        void promptDialog({ title: "加链接", body: "链接到另一篇笔记用 [[", placeholder: "https://…" }).then((href) => href && c().setLink({ href }).run());
       },
     },
   ];

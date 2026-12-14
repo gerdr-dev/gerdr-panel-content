@@ -15,6 +15,7 @@ import { useOpenPanelPage } from "../../lib/place";
 import { usePageTitle } from "../../lib/code";
 import NoteEditor, { type NoteEditorApi } from "../../components/notes/NoteEditor";
 import { PageMenu } from "../../components/notes/PageMenu";
+import { Combo } from "../../components/notes/Combo";
 
 const EMOJI = "📝 📒 📕 📗 📘 📙 📄 📌 📎 💡 🧠 🎯 🚀 🔥 ⭐ ✅ 🧩 🛠️ ⚙️ 🎨 🎬 🎮 🎵 📷 📈 📊 💬 ✍️ 🗂️ 🗒️ 🧪 🌱 🌍 🏠 💼 🧭 🔍 ❤️ 😀 🤖 🦊 🐱 🍀 ☕ 🌙 ⚡ 🔖 🏷️".split(" ");
 
@@ -284,20 +285,15 @@ function Props({ cur, onChange }: { cur: NoteMeta; onChange: (p: Patch, now?: bo
       {row(
         <Shapes className="size-3.5" />,
         "类型",
-        <>
-          <input
-            list="note-types"
+        <div className="w-full max-w-72">
+          <Combo
             value={cur.type ?? ""}
             placeholder="写法 / 拆解 / 运营 / 视频 / 灵感…"
-            onChange={(e) => onChange({ type: e.target.value })}
-            className="h-7 w-full max-w-72 rounded-md bg-transparent px-1.5 outline-none placeholder:text-muted-foreground/50 hover:bg-accent/60 focus:bg-accent/60"
+            options={vocab?.types ?? []}
+            onChange={(v) => onChange({ type: v })}
+            onPick={(v) => onChange({ type: v }, true)}
           />
-          <datalist id="note-types">
-            {(vocab?.types ?? []).map((t) => (
-              <option key={t} value={t} />
-            ))}
-          </datalist>
-        </>,
+        </div>,
       )}
       {row(
         <Tag className="size-3.5" />,
@@ -311,25 +307,21 @@ function Props({ cur, onChange }: { cur: NoteMeta; onChange: (p: Patch, now?: bo
               </button>
             </span>
           ))}
-          <input
-            list="note-tags"
+          <Combo
             value={tag}
             placeholder={tags.length ? "" : "加标签，回车"}
-            onChange={(e) => setTag(e.target.value)}
+            options={(vocab?.tags ?? []).filter((t) => !tags.includes(t))}
+            onChange={setTag}
+            onPick={addTag}
+            keepOpen
             onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === ",") {
+              if (e.key === ",") {
                 e.preventDefault();
                 addTag(tag);
               } else if (e.key === "Backspace" && !tag && tags.length) onChange({ tags: tags.slice(0, -1) }, true);
             }}
-            onBlur={() => tag && addTag(tag)}
-            className="h-7 min-w-24 flex-1 rounded-md bg-transparent px-1.5 outline-none placeholder:text-muted-foreground/50 hover:bg-accent/60 focus:bg-accent/60"
+            onBlur={() => tag.trim() && addTag(tag)}
           />
-          <datalist id="note-tags">
-            {(vocab?.tags ?? []).filter((t) => !tags.includes(t)).map((t) => (
-              <option key={t} value={t} />
-            ))}
-          </datalist>
         </>,
       )}
       {row(

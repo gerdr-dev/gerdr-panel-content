@@ -11,6 +11,7 @@ import { openChat, run } from "../../lib/gerdr";
 import { useWide } from "../../components/ContentList";
 import { STATUS_LABEL, STATUS_TONE, useRun, type Content, type Status } from "../../lib/data";
 import { canHostCode, showInCodeView, usePageTitle } from "../../lib/code";
+import { confirmDialog } from "../../components/ask";
 
 type Tab = "files" | "posts";
 
@@ -69,7 +70,7 @@ export default function ContentPage() {
 
   const setStatus = (status: Status) => run("contents.edit", { id: c.id, status }).catch((e) => toast.error(e.message));
   const remove = async () => {
-    if (!window.confirm(`删掉「${c.title}」？它的文件夹会移到废纸篓。`)) return;
+    if (!(await confirmDialog({ title: `删掉「${c.title}」？`, body: "它的文件夹会移到废纸篓。", danger: true }))) return;
     try {
       await run("contents.remove", { id: c.id });
       nav("/", { replace: true });

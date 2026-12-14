@@ -8,6 +8,7 @@ import { MoreMenu } from "../../components/MoreMenu";
 import { openChat, run } from "../../lib/gerdr";
 import { FAV_LABEL, FAV_TONE, useRun, type Favorite } from "../../lib/data";
 import { canHostCode, showInCodeView, usePageTitle } from "../../lib/code";
+import { confirmDialog } from "../../components/ask";
 
 /**
  * One favourite: its name, status and link on top, its folder below (原文.md, 拆解.md, the video and frames its
@@ -41,7 +42,7 @@ export default function FavoritePage() {
       (e) => toast.error(e.message),
     );
   const remove = async () => {
-    if (!window.confirm(`删掉收藏「${x.title}」？它的文件夹会移到废纸篓。`)) return;
+    if (!(await confirmDialog({ title: `删掉收藏「${x.title}」？`, body: "它的文件夹会移到废纸篓。", danger: true }))) return;
     try {
       await run("favorites.remove", { id: x.id });
       nav("/favorites", { replace: true });
