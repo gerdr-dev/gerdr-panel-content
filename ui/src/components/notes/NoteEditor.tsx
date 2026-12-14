@@ -351,6 +351,8 @@ export default function NoteEditor({
         return true;
       },
       handleClick: (_view, _pos, event) => {
+        // Only a plain left click opens a link: a right click (or ⌃-click, the Mac's right click) is for the menu
+        if (event.button !== 0 || event.ctrlKey) return false;
         const a = (event.target as HTMLElement | null)?.closest?.("a");
         const href = a?.getAttribute("href");
         if (!href) return false;
