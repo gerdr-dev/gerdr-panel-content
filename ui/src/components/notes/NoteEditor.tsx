@@ -327,6 +327,9 @@ export default function NoteEditor({
     shouldRerenderOnTransaction: true,
     onUpdate: ({ editor }) => change.current(editor.getMarkdown()),
     editorProps: {
+      // The browser makes a copied link's address absolute (n7.md → http://<this host>/n7.md): back to the page's own
+      // relative link, so 复制链接 pastes as a link between notes
+      transformPastedHTML: (html) => html.split(`href="${location.origin}/`).join('href="'),
       // A page's file path pasted as plain text (copied from a chat, Finder, a terminal) becomes a link to that page;
       // 复制链接 also puts the link itself (text/html), which the editor pastes as it is
       handlePaste: (view, event) => {
