@@ -115,7 +115,7 @@
 
 /* 笔记 (components/notes/NoteEditor.tsx): on top of Gerdr's own .gerdr-editor rules (the artifacts folder's editor) */
 .note-editor .ProseMirror {
-  min-height: 40vh;
+  min-height: 0; /* the click-to-write space under the text is NoteEditor's own */
   font-size: 15px;
 }
 .note-editor .ProseMirror :is(p, h1, h2, h3, h4).is-empty::before {

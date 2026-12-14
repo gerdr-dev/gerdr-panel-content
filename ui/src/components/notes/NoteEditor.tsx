@@ -357,6 +357,17 @@ export default function NoteEditor({
     <div className="relative" ref={root}>
       <BlockHandle editor={editor} />
       <EditorContent editor={editor} className="gerdr-editor note-editor" />
+      {/* The space under the text, as in Notion: a click there writes on a new empty line at the end (the last one
+          when it is empty already), instead of only reaching the end of the last line */}
+      <div
+        className="min-h-[40vh] cursor-text"
+        onMouseDown={(e) => {
+          e.preventDefault();
+          const last = editor.state.doc.lastChild;
+          if (last?.type.name === "paragraph" && !last.content.size) editor.chain().focus("end").run();
+          else editor.chain().insertContentAt(editor.state.doc.content.size, { type: "paragraph" }).focus("end").run();
+        }}
+      />
       <SelectionBar editor={editor} host={root} />
       {menu && <Menu state={menu} host={root} onHover={(i) => show({ ...menu, index: i })} />}
     </div>
