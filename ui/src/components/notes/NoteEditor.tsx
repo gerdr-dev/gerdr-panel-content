@@ -120,7 +120,7 @@ type MenuState = {
 
 const ic = "size-4";
 
-function blockCommands(opts: { onSubpage: () => Promise<{ id: string; title: string } | null> }): Cmd[] {
+function blockCommands(opts: { onSubpage: () => Promise<{ id: string; title: string } | null>; onOpen: (id: string) => void }): Cmd[] {
   const c = (e: Editor, r: Range) => e.chain().focus().deleteRange(r);
   return [
     { key: "p", label: "正文", icon: <Type className={ic} />, words: "text paragraph zhengwen wenben", run: (e, r) => c(e, r).setParagraph().run() },
@@ -154,7 +154,10 @@ function blockCommands(opts: { onSubpage: () => Promise<{ id: string; title: str
       run: (e, r) => {
         c(e, r).run();
         void opts.onSubpage().then((n) => {
-          if (n) e.chain().focus().insertContent([{ type: "paragraph", content: [{ type: "text", text: n.title || "未命名", marks: [{ type: "link", attrs: { href: `${n.id}.md` } }] }] }]).run();
+          if (!n) return;
+          e.chain().focus().insertContent([{ type: "paragraph", content: [{ type: "text", text: n.title || "未命名", marks: [{ type: "link", attrs: { href: `${n.id}.md` } }] }] }]).run();
+          // Straight into the new page, as Notion does (the link above is saved first: onOpenNote flushes)
+          opts.onOpen(n.id);
         });
       },
     },
@@ -211,7 +214,7 @@ export default function NoteEditor({
   };
 
   const extensions = useMemo(() => {
-    const cmds = blockCommands({ onSubpage: () => sub.current() });
+    const cmds = blockCommands({ onSubpage: () => sub.current(), onOpen: (id) => open.current(id) });
     const keys = (props: { event: KeyboardEvent }) => {
       const m = menuRef.current;
       if (!m) return false;
