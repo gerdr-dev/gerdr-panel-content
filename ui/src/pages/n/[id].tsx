@@ -31,7 +31,9 @@ export default function NotePage() {
 
   // What this page last loaded or saved: a load that differs from it came from elsewhere
   const known = useRef<{ body: string; etag: string } | null>(null);
-  const [shown, setShown] = useState<{ body: string; v: number } | null>(null);
+  // Which page's text the editor was given: drawn only when it is this page's, so switching pages never mounts an editor
+  // with the last page's text under the new page's title (it got saved into the new page once, 2026-12-14)
+  const [shown, setShown] = useState<{ id: string; body: string; v: number } | null>(null);
   const pending = useRef<Patch>({});
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const saving = useRef<Promise<void>>(Promise.resolve());
@@ -51,7 +53,7 @@ export default function NotePage() {
     if (!note || note.id !== id) return;
     const dirty = Object.keys(pending.current).length > 0;
     if (!known.current || (!dirty && note.etag !== known.current.etag && note.body !== known.current.body)) {
-      setShown((s) => ({ body: note.body, v: (s?.v ?? 0) + 1 }));
+      setShown((s) => ({ id, body: note.body, v: (s?.v ?? 0) + 1 }));
     }
     if (!dirty) {
       known.current = { body: note.body, etag: note.etag };
@@ -135,10 +137,20 @@ export default function NotePage() {
 
   if (error) return <div className="p-8 text-[13px] text-bad">{error.includes("没有这篇") ? "这页不在了（可能被删了）。" : error}</div>;
   // Nothing while the first load is on its way (a few ms: a text there only blinked); a page seen before draws at once
-  if (!cur || !shown) return null;
+  if (!cur || !shown || shown.id !== id) return null;
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    // ⌘S is ours here (Gerdr's is "stash the composer's message", data-own-keys leaves it to us): save now
+    <div
+      className="flex h-full min-h-0 flex-col"
+      data-own-keys="meta+s ctrl+s"
+      onKeyDown={(e) => {
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
+          e.preventDefault();
+          void flush();
+        }
+      }}
+    >
       <TopBar trail={trail} cur={cur} state={state} onOpen={(nid) => open(notePath(nid))} onHome={() => open("/notes")} onRemoved={() => (cur.parent ? open(notePath(cur.parent)) : open("/notes"))} />
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto w-full max-w-[860px] px-14 pt-10 pb-40 max-sm:px-6">
