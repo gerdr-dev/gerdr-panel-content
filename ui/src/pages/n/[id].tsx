@@ -346,7 +346,7 @@ function Props({ cur, onChange }: { cur: NoteMeta; onChange: (p: Patch, now?: bo
 
 function Children({ kids, onOpen, onAdd }: { kids: NoteMeta[]; onOpen: (id: string) => void; onAdd: () => void }) {
   return (
-    <div className="mt-10 border-t pt-3">
+    <div className="mt-2 border-t pt-3">
       <div className="mb-1 flex items-center gap-2 text-[12px] text-muted-foreground">
         <span>子页面{kids.length ? ` · ${kids.length}` : ""}</span>
         <button onClick={onAdd} className="flex items-center gap-0.5 rounded-sm px-1 py-0.5 hover:bg-accent hover:text-foreground">
