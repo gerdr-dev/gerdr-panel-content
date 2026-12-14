@@ -20,7 +20,7 @@ import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table
 import { TaskItem, TaskList } from "@tiptap/extension-list";
 import { Placeholder } from "@tiptap/extensions";
 import Suggestion from "@tiptap/suggestion";
-import { PluginKey } from "@tiptap/pm/state";
+import { NodeSelection, PluginKey, TextSelection, type EditorState } from "@tiptap/pm/state";
 import {
   Bold,
   Code,
@@ -119,6 +119,75 @@ type MenuState = {
   index: number;
   rect: DOMRect | null;
 };
+
+// ---- Notion's keys (NoteKeys) ----
+
+/** The block the selection is in: a list item when in a list (so ⌘D / ⌘⇧↑ act on the item), else the top-level block. */
+function blockOfSel(state: EditorState): { pos: number; size: number; node: import("@tiptap/pm/model").Node } | null {
+  const sel = state.selection;
+  if (sel instanceof NodeSelection) return { pos: sel.from, size: sel.node.nodeSize, node: sel.node };
+  const $f = sel.$from;
+  for (let d = $f.depth; d > 0; d--) {
+    const n = $f.node(d);
+    if (n.type.name === "listItem" || n.type.name === "taskItem") return { pos: $f.before(d), size: n.nodeSize, node: n };
+  }
+  if ($f.depth < 1) return null;
+  const n = $f.node(1);
+  return { pos: $f.before(1), size: n.nodeSize, node: n };
+}
+
+/** ⌘D: the block copied right below it, the cursor moving along into the copy. */
+function duplicateBlock(editor: Editor) {
+  const { state, view } = editor;
+  const b = blockOfSel(state);
+  if (!b) return false;
+  const tr = state.tr.insert(b.pos + b.size, b.node.copy(b.node.content));
+  const sel = state.selection;
+  tr.setSelection(sel instanceof NodeSelection ? NodeSelection.create(tr.doc, b.pos + b.size) : TextSelection.create(tr.doc, sel.from + b.size, sel.to + b.size));
+  view.dispatch(tr.scrollIntoView());
+  return true;
+}
+
+/** ⌘⇧↑ / ⌘⇧↓: the block swaps places with the one above / below it (among its siblings). */
+function moveBlock(editor: Editor, dir: -1 | 1) {
+  const { state, view } = editor;
+  const b = blockOfSel(state);
+  if (!b) return false;
+  const $p = state.doc.resolve(b.pos);
+  const i = $p.index();
+  const sib = $p.parent.maybeChild(i + dir);
+  if (!sib) return true;
+  const shift = dir < 0 ? -sib.nodeSize : sib.nodeSize;
+  const tr = state.tr.delete(b.pos, b.pos + b.size);
+  tr.insert(dir < 0 ? b.pos - sib.nodeSize : b.pos + sib.nodeSize, b.node);
+  const sel = state.selection;
+  tr.setSelection(sel instanceof NodeSelection ? NodeSelection.create(tr.doc, b.pos + shift) : TextSelection.create(tr.doc, sel.from + shift, sel.to + shift));
+  view.dispatch(tr.scrollIntoView());
+  return true;
+}
+
+/** ⌘Enter in a to-do: tick / untick it. */
+function toggleTodo(editor: Editor) {
+  const { state, view } = editor;
+  const $f = state.selection.$from;
+  for (let d = $f.depth; d > 0; d--) {
+    const n = $f.node(d);
+    if (n.type.name === "taskItem") {
+      view.dispatch(state.tr.setNodeMarkup($f.before(d), undefined, { ...n.attrs, checked: !n.attrs.checked }));
+      return true;
+    }
+  }
+  return false;
+}
+
+/** ⌘K: a link on the selected text (or off, on a link). */
+function linkPrompt(editor: Editor) {
+  const c = () => editor.chain().focus().extendMarkRange("link");
+  if (editor.isActive("link")) return c().unsetLink().run();
+  if (editor.state.selection.empty) return false;
+  void promptDialog({ title: "加链接", body: "链接到另一篇笔记用 [[", placeholder: "https://…" }).then((href) => href && c().setLink({ href }).run());
+  return true;
+}
 
 const ic = "size-4";
 
@@ -374,6 +443,26 @@ export default function NoteEditor({
       }),
       Slash,
       PageLink,
+      // Notion's editor keys, beside what TipTap already has (⌘B/I/U/E, ⌘⇧S, ⌘⌥0–3 text / headings, ⌘⇧7/8/9 lists,
+      // Tab / ⇧Tab in lists): the person, 2026-12-14: 「cmd+d 是复制一行…notion 在编辑器还有什么快捷键，常见的都加上」
+      Extension.create({
+        name: "noteKeys",
+        addKeyboardShortcuts() {
+          const ed = this.editor as Editor;
+          return {
+            "Mod-d": () => duplicateBlock(ed),
+            "Mod-Shift-ArrowUp": () => moveBlock(ed, -1),
+            "Mod-Shift-ArrowDown": () => moveBlock(ed, 1),
+            "Mod-Alt-4": () => ed.chain().focus().toggleTaskList().run(),
+            "Mod-Alt-5": () => ed.chain().focus().toggleBulletList().run(),
+            "Mod-Alt-6": () => ed.chain().focus().toggleOrderedList().run(),
+            "Mod-Alt-8": () => ed.chain().focus().toggleCodeBlock().run(),
+            "Mod-Alt-9": () => (cmds.find((c) => c.key === "subpage")?.run(ed, { from: ed.state.selection.from, to: ed.state.selection.from }), true),
+            "Mod-Enter": () => toggleTodo(ed),
+            "Mod-k": () => linkPrompt(ed),
+          };
+        },
+      }),
     ];
   }, []);
 
@@ -442,7 +531,9 @@ export default function NoteEditor({
 
   if (!editor) return null;
   return (
-    <div className="relative" ref={root}>
+    // Keys Gerdr has a meaning for that are the editor's while typing here (⌘D duplicate, ⌘K link, ⌘E code, ⌘S save;
+    // core commands.ts data-own-keys): the page's own ⌘S is listed again, this being the nearest such element
+    <div className="relative" ref={root} data-own-keys="meta+s ctrl+s meta+d ctrl+d meta+k ctrl+k meta+e ctrl+e meta+shift+arrowup meta+shift+arrowdown">
       <BlockHandle editor={editor} />
       <EditorContent editor={editor} className="gerdr-editor note-editor" />
       {refMenu && <PageMenu id={refMenu.id} at={{ left: refMenu.left, top: refMenu.top }} onClose={() => setRefMenu(null)} onOpen={(id) => open.current(id)} onRemoved={() => {}} />}
