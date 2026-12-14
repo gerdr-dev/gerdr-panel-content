@@ -11,6 +11,7 @@ import { notePath, untitled, useNotes, type Note, type NoteMeta } from "../../li
 import { useOpenPanelPage } from "../../lib/place";
 import { useCodeRows } from "../../lib/code";
 import { PageMenu } from "./PageMenu";
+import { useTreeDrag, type Drop } from "./treeDrag";
 
 const KEY = "content.notes.open";
 const loadOpen = (): Set<string> => {
@@ -21,14 +22,11 @@ const loadOpen = (): Set<string> => {
   }
 };
 
-type Drop = { id: string; where: "before" | "after" | "inside" };
 
 export function NoteTree({ className, flush }: { className?: string; flush?: boolean }) {
   const { kids, byId, loaded, list } = useNotes();
   const open = useOpenPanelPage();
   const [unfolded, setUnfolded] = useState(loadOpen);
-  const [drag, setDrag] = useState<string | null>(null);
-  const [drop, setDrop] = useState<Drop | null>(null);
   const front = useCodeRows().find((r) => r.kind === "page" && r.current)?.page?.path;
   const current = front?.startsWith("/n/") ? decodeURIComponent(front.slice(3)) : null;
   // A page that is a content shows its status, AI at work on it, or that AI finished
@@ -65,23 +63,7 @@ export function NoteTree({ className, flush }: { className?: string; flush?: boo
     open(notePath(n.id));
   };
 
-  const doDrop = async (d: Drop) => {
-    const id = drag;
-    setDrag(null);
-    setDrop(null);
-    if (!id || id === d.id) return;
-    const target = byId.get(d.id);
-    if (!target) return;
-    if (d.where === "inside") {
-      toggle([d.id], true);
-      await run("notes.move", { id, parent: d.id });
-      return;
-    }
-    const sibs = (kids.get(target.parent ?? "") ?? []).filter((s) => s.id !== id);
-    const i = sibs.findIndex((s) => s.id === d.id);
-    const before = d.where === "before" ? d.id : sibs[i + 1]?.id;
-    await run("notes.move", { id, parent: target.parent ?? null, before });
-  };
+  const { rowProps, look } = useTreeDrag(kids, byId, (id) => toggle([id], true));
 
   const rows = (parent: string, depth: number): React.ReactNode =>
     (kids.get(parent) ?? []).map((n) => (
@@ -94,15 +76,12 @@ export function NoteTree({ className, flush }: { className?: string; flush?: boo
           hasKids={!!kids.get(n.id)?.length}
           unfolded={unfolded.has(n.id)}
           on={current === n.id}
-          drop={drop?.id === n.id ? drop.where : null}
-          dragging={drag === n.id}
+          drop={look(n.id).drop}
+          dragging={look(n.id).dragging}
+          drag={rowProps(n)}
           onToggle={() => toggle([n.id])}
           onOpen={() => open(notePath(n.id))}
           onAdd={() => create(n.id)}
-          onDragStart={() => setDrag(n.id)}
-          onDragEnd={() => (setDrag(null), setDrop(null))}
-          onDragOver={(where) => drag && drag !== n.id && setDrop({ id: n.id, where })}
-          onDrop={(where) => doDrop({ id: n.id, where })}
           onOpenPage={(id) => open(notePath(id))}
         />
         {unfolded.has(n.id) && rows(n.id, depth + 1)}
@@ -134,35 +113,13 @@ function Row(p: {
   onToggle: () => void;
   onOpen: () => void;
   onAdd: () => void;
-  onDragStart: () => void;
-  onDragEnd: () => void;
-  onDragOver: (w: Drop["where"]) => void;
-  onDrop: (w: Drop["where"]) => void;
+  drag: ReturnType<ReturnType<typeof useTreeDrag>["rowProps"]>;
   onOpenPage: (id: string) => void;
 }) {
   const [menu, setMenu] = useState<{ left: number; top: number } | null>(null);
-  const where = (e: React.DragEvent): Drop["where"] => {
-    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    const y = (e.clientY - r.top) / r.height;
-    return y < 0.28 ? "before" : y > 0.72 ? "after" : "inside";
-  };
   return (
     <div
-      draggable
-      onDragStart={(e) => {
-        e.dataTransfer.effectAllowed = "move";
-        e.dataTransfer.setData("text/plain", p.n.title);
-        p.onDragStart();
-      }}
-      onDragEnd={p.onDragEnd}
-      onDragOver={(e) => {
-        e.preventDefault();
-        p.onDragOver(where(e));
-      }}
-      onDrop={(e) => {
-        e.preventDefault();
-        p.onDrop(where(e));
-      }}
+      {...p.drag}
       onClick={p.onOpen}
       onContextMenu={(e) => {
         e.preventDefault();

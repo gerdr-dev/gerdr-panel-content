@@ -9,6 +9,8 @@ import { run } from "../lib/gerdr";
 import { ago, useRun } from "../lib/data";
 import { ancestors, NOTES_DIR, notePath, untitled, useNotes, useRecent, type Note, type NoteMeta } from "../lib/notes";
 import { useOpenPanelPage } from "../lib/place";
+import { useTreeDrag } from "../components/notes/treeDrag";
+import { PageMenu } from "../components/notes/PageMenu";
 
 type Hit = NoteMeta & { snippet?: string };
 
@@ -64,7 +66,7 @@ export default function Notes() {
                 {!recent.length && <p className="px-2 py-3 text-[13px] text-muted-foreground">打开过的页面会出现在这里。</p>}
               </Block>
               <Block title="目录">
-                <Dir kids={kids} onOpen={(id) => open(notePath(id))} />
+                <Dir kids={kids} byId={byId} onOpen={(id) => open(notePath(id))} />
               </Block>
             </>
           )
@@ -113,7 +115,7 @@ function PathRow({ n, byId, sub, right, onOpen }: { n: NoteMeta; byId: Map<strin
 }
 
 /** The whole tree, unfolded unless folded here; a guide line shows what belongs under what. */
-function Dir({ kids, onOpen }: { kids: Map<string, NoteMeta[]>; onOpen: (id: string) => void }) {
+function Dir({ kids, byId, onOpen }: { kids: Map<string, NoteMeta[]>; byId: Map<string, NoteMeta>; onOpen: (id: string) => void }) {
   const [folded, setFolded] = useState<Set<string>>(() => {
     try {
       return new Set(JSON.parse(localStorage.getItem(FOLD_KEY) ?? "[]"));
@@ -128,13 +130,30 @@ function Dir({ kids, onOpen }: { kids: Map<string, NoteMeta[]>; onOpen: (id: str
       localStorage.setItem(FOLD_KEY, JSON.stringify([...n]));
       return n;
     });
+  // Drag a row to move the page (the person, 2026-12-14: 这里需要支持可以拖拽移动树); dropped inside a folded one, it unfolds
+  const { rowProps, look } = useTreeDrag(kids, byId, (id) => folded.has(id) && toggle(id));
+  const [menu, setMenu] = useState<{ n: NoteMeta; left: number; top: number } | null>(null);
   const level = (parent: string): React.ReactNode =>
     (kids.get(parent) ?? []).map((n) => {
       const sub = kids.get(n.id) ?? [];
       const open = sub.length > 0 && !folded.has(n.id);
       return (
         <div key={n.id}>
-          <div className="group flex items-center gap-1 rounded-md pr-2 hover:bg-accent/60">
+          <div
+            {...rowProps(n)}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              setMenu({ n, left: Math.min(e.clientX, window.innerWidth - 184), top: e.clientY });
+            }}
+            className={clsx(
+              "group relative flex items-center gap-1 rounded-md pr-2 hover:bg-accent/60",
+              look(n.id).dragging && "opacity-40",
+              look(n.id).drop === "inside" && "bg-brand/15 ring-1 ring-brand/50",
+              menu?.n.id === n.id && "bg-accent/60",
+            )}
+          >
+            {look(n.id).drop === "before" && <span className="absolute -top-px right-1 left-6 h-0.5 rounded-full bg-brand" />}
+            {look(n.id).drop === "after" && <span className="absolute right-1 -bottom-px left-6 h-0.5 rounded-full bg-brand" />}
             <button
               onClick={() => sub.length && toggle(n.id)}
               className={clsx("flex size-6 shrink-0 items-center justify-center rounded-sm text-muted-foreground", sub.length ? "hover:bg-accent" : "invisible")}
@@ -151,5 +170,10 @@ function Dir({ kids, onOpen }: { kids: Map<string, NoteMeta[]>; onOpen: (id: str
         </div>
       );
     });
-  return <div>{level("")}</div>;
+  return (
+    <div>
+      {level("")}
+      {menu && <PageMenu id={menu.n.id} work={!!menu.n.content} at={{ left: menu.left, top: menu.top }} onClose={() => setMenu(null)} onOpen={onOpen} onRemoved={() => {}} />}
+    </div>
+  );
 }
