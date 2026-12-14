@@ -639,7 +639,7 @@ function Menu({ state, host, onHover }: { state: MenuState; host: React.RefObjec
   return (
     <div
       ref={box}
-      className="absolute z-50 max-h-80 w-64 overflow-y-auto rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg"
+      className="pop absolute z-50 max-h-80 w-64 overflow-y-auto rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg"
       style={pos ? { left: pos.left, top: pos.top } : { visibility: "hidden", left: 0, top: 0 }}
       onMouseDown={(e) => e.preventDefault()}
     >
@@ -858,7 +858,7 @@ function BlockMenu({ editor, pos, top, onClose }: { editor: Editor; pos: number;
     </button>
   );
   return (
-    <div className="note-block-menu absolute left-0 z-50 w-52 rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg" style={{ top }} onMouseDown={(e) => e.preventDefault()}>
+    <div className="pop note-block-menu absolute left-0 z-50 w-52 rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg" style={{ top }} onMouseDown={(e) => e.preventDefault()}>
       {row("删除", <Trash2 className={ic} />, () => (editor.chain().focus().setNodeSelection(pos).deleteSelection().run(), onClose()), true)}
       {row("复制一份", <Copy className={ic} />, () => {
         if (node) editor.chain().focus().insertContentAt(pos + node.nodeSize, node.toJSON()).run();
@@ -917,7 +917,7 @@ function SelectionBar({ editor, host }: { editor: Editor; host: React.RefObject<
     },
   ];
   return (
-    <div className="absolute z-40 flex items-center gap-0.5 rounded-lg border bg-popover p-0.5 shadow-lg" style={pos} onMouseDown={(e) => e.preventDefault()}>
+    <div className="pop-up absolute z-40 flex items-center gap-0.5 rounded-lg border bg-popover p-0.5 shadow-lg" style={pos} onMouseDown={(e) => e.preventDefault()}>
       {items.map(({ k, icon: Icon, on, run, t }) => (
         <button key={k} type="button" title={t} onClick={run} className={clsx("flex size-7 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground", on && "bg-accent text-foreground")}>
           <Icon className="size-4" />

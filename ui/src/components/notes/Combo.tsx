@@ -71,7 +71,7 @@ export function Combo({
         className={clsx("h-7 w-full rounded-md bg-transparent px-1.5 outline-none placeholder:text-muted-foreground/50 hover:bg-accent/60 focus:bg-accent/60", className)}
       />
       {open && items.length > 0 && (
-        <div className="absolute top-full left-0 z-50 mt-1 max-h-64 w-56 overflow-y-auto rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg" onMouseDown={(e) => e.preventDefault()}>
+        <div className="pop absolute top-full left-0 z-50 mt-1 max-h-64 w-56 overflow-y-auto rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg" onMouseDown={(e) => e.preventDefault()}>
           {items.map((o, k) => {
             const fresh = o.startsWith("\u0000");
             return (

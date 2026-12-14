@@ -49,7 +49,7 @@ export function PageMenu({
   const box = (
     <div
       ref={ref}
-      className={clsx("z-50 w-44 rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg", at ? "fixed" : "absolute right-0 mt-1", className)}
+      className={clsx("pop z-50 w-44 rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg", at ? "fixed" : "absolute right-0 mt-1", className)}
       style={at}
       onClick={(e) => e.stopPropagation()}
     >

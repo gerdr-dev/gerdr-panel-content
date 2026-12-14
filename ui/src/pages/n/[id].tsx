@@ -272,7 +272,7 @@ function EmojiPicker({ onPick, onClose }: { onPick: (e: string | null) => void; 
     return () => window.removeEventListener("mousedown", off);
   }, [onClose]);
   return (
-    <div ref={ref} className="absolute top-full left-0 z-50 w-72 rounded-lg border bg-popover p-2 shadow-lg">
+    <div ref={ref} className="pop absolute top-full left-0 z-50 w-72 rounded-lg border bg-popover p-2 shadow-lg">
       <div className="grid grid-cols-8 gap-0.5">
         {EMOJI.map((e) => (
           <button key={e} onClick={() => onPick(e)} className="flex size-8 items-center justify-center rounded-sm text-[20px] hover:bg-accent">

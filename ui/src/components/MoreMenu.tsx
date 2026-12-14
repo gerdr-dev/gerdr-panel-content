@@ -39,7 +39,7 @@ export function Menu({
       {open && (
         <div
           className={clsx(
-            "absolute top-full z-50 mt-1 min-w-32 rounded-lg border bg-popover p-1 text-popover-foreground shadow-md",
+            "pop absolute top-full z-50 mt-1 min-w-32 rounded-lg border bg-popover p-1 text-popover-foreground shadow-md",
             align === "right" ? "right-0" : "left-0",
           )}
         >
