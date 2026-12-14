@@ -60,7 +60,7 @@ export function Combo({
           if (e.nativeEvent.isComposing) return;
           if (e.key === "ArrowDown") return e.preventDefault(), setOpen(true), setI((x) => Math.min(x + 1, items.length - 1));
           if (e.key === "ArrowUp") return e.preventDefault(), setI((x) => Math.max(x - 1, 0));
-          if (e.key === "Escape") return setOpen(false), input.current?.blur();
+          if (e.key === "Escape") return setOpen(false), onChange(""), setTimeout(() => input.current?.blur());
           if (e.key === "Enter") {
             e.preventDefault();
             if (open && items[i]) return pick(items[i]);

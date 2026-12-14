@@ -24,12 +24,19 @@ export type Content = {
 };
 export type Preset = { id: string; label: string; note: string; mode: "here" | "new" };
 
+// The last result of each call (function + input), for this page's life: a page opened again (another note, back to
+// one) draws what it had at once instead of a loading state, and the fresh result replaces it a moment later
+const cache = new Map<string, unknown>();
+
 /** Calls a function and keeps its result, again whenever the panel's data changes (a button, an agent's tool call). */
 export function useRun<T>(fn: string, input?: unknown, watch = "user/data") {
-  const [data, setData] = useState<T>();
+  const key = JSON.stringify(input ?? null);
+  const ck = `${fn}\n${key}`;
+  const [got, setGot] = useState<{ ck: string; data?: T }>(() => ({ ck, data: cache.get(ck) as T | undefined }));
+  const data = got.ck === ck ? got.data : (cache.get(ck) as T | undefined);
+  const setData = (d: T) => (cache.set(ck, d), setGot({ ck, data: d }));
   const [error, setError] = useState<string>();
   const v = usePanelChange(watch);
-  const key = JSON.stringify(input ?? null);
   const load = useCallback(
     () =>
       run<T>(fn, input).then(

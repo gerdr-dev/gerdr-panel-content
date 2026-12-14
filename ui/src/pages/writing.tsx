@@ -13,5 +13,5 @@ export default function Writing() {
     run<{ id: string }>("writing.root").then((r) => setId(r.id), (e) => setError(e.message));
   }, []);
   if (error) return <div className="p-8 text-[13px] text-bad">{error}</div>;
-  return id ? <Navigate to={notePath(id)} replace /> : <div className="p-8 text-[13px] text-muted-foreground">打开中…</div>;
+  return id ? <Navigate to={notePath(id)} replace /> : null;
 }

@@ -3,9 +3,9 @@
 // properties never overwrite each other. A change made elsewhere (an agent, a hand edit) is loaded when there is
 // nothing unsaved here.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router";
-import { ChevronRight, FileText, MoreHorizontal, Plus, Smile, Tag, AlignLeft, Shapes, X } from "lucide-react";
+import { ChevronRight, NotebookPen, FileText, MoreHorizontal, Plus, Smile, Tag, AlignLeft, Shapes, X } from "lucide-react";
 import clsx from "clsx";
 import { toast } from "@gerdr/core";
 import { run } from "../../lib/gerdr";
@@ -38,14 +38,14 @@ export default function NotePage() {
 
   useEffect(() => markOpened(id), [id]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     known.current = null;
     setShown(null);
     setMeta({});
     pending.current = {};
   }, [id]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!note || note.id !== id) return;
     const dirty = Object.keys(pending.current).length > 0;
     if (!known.current || (!dirty && note.etag !== known.current.etag && note.body !== known.current.body)) {
@@ -132,11 +132,12 @@ export default function NotePage() {
   }, [cur?.parent, notes.byId]);
 
   if (error) return <div className="p-8 text-[13px] text-bad">{error.includes("没有这篇") ? "这篇笔记不在了（可能被删了）。" : error}</div>;
-  if (!cur || !shown) return <div className="p-8 text-[13px] text-muted-foreground">打开中…</div>;
+  // Nothing while the first load is on its way (a few ms: a text there only blinked); a page seen before draws at once
+  if (!cur || !shown) return null;
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <TopBar trail={trail} cur={cur} state={state} onOpen={(nid) => open(notePath(nid))} onRemoved={() => (cur.parent ? open(notePath(cur.parent)) : open("/notes"))} />
+      <TopBar trail={trail} cur={cur} state={state} onOpen={(nid) => open(notePath(nid))} onHome={() => open("/notes")} onRemoved={() => (cur.parent ? open(notePath(cur.parent)) : open("/notes"))} />
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto w-full max-w-[860px] px-14 pt-10 pb-40 max-sm:px-6">
           <Head cur={cur} onChange={change} onEnter={() => editorApi.current?.focusStart()} />
@@ -156,11 +157,16 @@ export default function NotePage() {
   );
 }
 
-function TopBar({ trail, cur, state, onOpen, onRemoved }: { trail: NoteMeta[]; cur: NoteMeta; state: string; onOpen: (id: string) => void; onRemoved: () => void }) {
+function TopBar({ trail, cur, state, onOpen, onHome, onRemoved }: { trail: NoteMeta[]; cur: NoteMeta; state: string; onOpen: (id: string) => void; onHome: () => void; onRemoved: () => void }) {
   const [menu, setMenu] = useState(false);
   return (
     <div className="flex h-10 shrink-0 items-center gap-1 px-3 text-[13px]">
       <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-hidden">
+        <button onClick={onHome} className="flex shrink-0 items-center gap-1 rounded-sm px-1.5 py-0.5 text-muted-foreground hover:bg-accent hover:text-foreground">
+          <NotebookPen className="size-3.5" />
+          笔记
+        </button>
+        <ChevronRight className="size-3 shrink-0 text-muted-foreground/60" />
         {trail.map((t) => (
           <span key={t.id} className="flex min-w-0 shrink items-center gap-0.5">
             <button onClick={() => onOpen(t.id)} className="flex min-w-0 items-center gap-1 truncate rounded-sm px-1.5 py-0.5 text-muted-foreground hover:bg-accent hover:text-foreground">
