@@ -40,6 +40,16 @@
 - AI 拿到的收藏工具包括 `favorite_add`（在对话里收藏）、`favorite_update`（写回名字、总结、标签和状态）和 `favorite_list`（写内容时找参考）。
 - 可以在 `user/settings.json` 里设置 `{ "collect": { "agent": "<角色 id>" } }`，选择新收藏的拆解 Agent。留空时使用 Gerdr 默认 Agent。
 
+## 收件口：从别处交过来的写稿活
+
+`intakes/write.json`「写内容」：秘书或别的面板的 AI 遇到要写的自媒体内容，照它的说明判断，交过来就建一条内容、马上交给 AI 写（`contents.intake`），和点「交给 AI」开的是同一种对话，照写法、定位、收藏写，稿子落进内容列表。没有自己的 bot、记忆和对话分组。
+
+```sh
+gerdr panel intake default/content:write "写一篇知乎回答：同时开多个 coding agent 怎么管"
+```
+
+输入 `{ text, files?, from? }`（`from` 写是谁交来的），返回 `{ summary, id, folder, session }`。不想要就在 `user/intakes/write.json` 写 `{ "off": true }`。
+
 ## 没做的
 
 - 选题（用户不要：新建就直接开始做）。

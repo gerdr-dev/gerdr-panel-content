@@ -87,6 +87,34 @@ export async function create(input: { text: string; ai?: boolean; note?: string;
   return { ...get({ id: c.id }, ctx), session };
 }
 
+/**
+ * This panel's intake (intakes/write.json): writing work from elsewhere (the secretary, another panel's agent) becomes
+ * a content, handed to AI at once in an ordinary content conversation, the same as 交给 AI: no bot of its own.
+ * { text, files?, from? } → { summary, id, folder, session }
+ */
+export async function intake(
+  input: { text?: string; files?: { path: string; name?: string }[]; from?: { panel?: string; session?: string; task?: string; label?: string } },
+  ctx: Ctx,
+) {
+  const text = (input?.text ?? "").trim();
+  if (!text) throw new Error("写一句要写什么内容");
+  const files = (input?.files ?? []).filter((f) => f?.path);
+  const from = input?.from;
+  const fromLine = from ? [from.label, from.task && `任务 ${from.task}`, from.panel, from.session && `对话 ${from.session}`].filter(Boolean).join(" · ") : "";
+  const title = text.split("\n")[0].trim().replace(/^#+\s*/, "").slice(0, 40) || "未命名内容";
+  const brief = [
+    title,
+    "",
+    "交过来时的原话：",
+    "",
+    ...text.split("\n").map((l) => `> ${l}`),
+    ...(files.length ? ["", "一起来的文件：", ...files.map((f) => `- ${f.path}`)] : []),
+    ...(fromLine ? ["", `从哪来：${fromLine}`] : []),
+  ].join("\n");
+  const c = await create({ text: brief, ai: true }, ctx);
+  return { summary: `建了内容 ${c.id}「${c.title}」，交给 AI 在写`, id: c.id, folder: c.folder, session: c.session };
+}
+
 /** A new content for an agent (content_create): its number and folder with 稿子.md, nothing handed out. */
 export async function createBare(input: { title: string; brief?: string }, ctx: Ctx) {
   const title = (input.title ?? "").trim().replace(/^#+\s*/, "");
