@@ -592,6 +592,9 @@ function BlockHandle({ editor }: { editor: Editor }) {
 
   return (
     <div ref={wrap}>
+      {/* The margin left of the text counts as the editor: the pointer on its way to + / ⋮⋮ (outside the text's box)
+          crossed a gap there and the handle hid before it could be clicked (the person, 2026-12-14) */}
+      <div className="absolute top-0 bottom-0 -left-[60px] w-[60px]" />
       {hover && (
         <div className="note-handle absolute -left-[52px] z-10 flex items-center" style={{ top: hover.top }}>
           <button type="button" title="在下面加一块" onMouseDown={(e) => e.preventDefault()} onClick={add} className="flex size-6 items-center justify-center rounded-sm text-muted-foreground/70 hover:bg-accent hover:text-foreground">
