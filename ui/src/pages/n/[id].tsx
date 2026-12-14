@@ -10,7 +10,7 @@ import clsx from "clsx";
 import { toast } from "@gerdr/core";
 import { run } from "../../lib/gerdr";
 import { ago, useRun } from "../../lib/data";
-import { NOTES_DIR, notePath, untitled, useNotes, type Note, type NoteMeta } from "../../lib/notes";
+import { markOpened, NOTES_DIR, notePath, untitled, useNotes, type Note, type NoteMeta } from "../../lib/notes";
 import { useOpenPanelPage } from "../../lib/place";
 import { usePageTitle } from "../../lib/code";
 import NoteEditor, { type NoteEditorApi } from "../../components/notes/NoteEditor";
@@ -34,6 +34,8 @@ export default function NotePage() {
   const saving = useRef<Promise<void>>(Promise.resolve());
   const [state, setState] = useState<"saved" | "saving" | "dirty">("saved");
   const [meta, setMeta] = useState<Patch>({});
+
+  useEffect(() => markOpened(id), [id]);
 
   useEffect(() => {
     known.current = null;
