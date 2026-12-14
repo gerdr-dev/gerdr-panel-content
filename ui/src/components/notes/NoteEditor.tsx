@@ -360,7 +360,7 @@ export default function NoteEditor({
       {/* The space under the text, as in Notion: a click there writes on a new empty line at the end (the last one
           when it is empty already), instead of only reaching the end of the last line */}
       <div
-        className="min-h-[40vh] cursor-text"
+        className="h-16 cursor-text"
         onMouseDown={(e) => {
           e.preventDefault();
           const last = editor.state.doc.lastChild;
