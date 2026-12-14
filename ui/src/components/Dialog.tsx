@@ -1,32 +1,31 @@
-import { createPortal } from "react-dom";
-import { useEffect } from "react";
+import { useState } from "react";
 import { X } from "lucide-react";
-import { usePortalContainer } from "@gerdr/core";
+import { AlertDialog, AlertDialogContent, AlertDialogTitle } from "@gerdr/chat/ui/alert-dialog";
+import { LEAVE_MS } from "./notes/PageMenu";
 
 /**
- * A plain dialog drawn inside the panel's own area (usePortalContainer), closed by Esc or the backdrop. `whole`: over the
- * whole window instead, for one opened from the list in Code's frame: the panel's own area is hidden under Code there.
+ * A dialog: Gerdr's own (@gerdr/chat/ui alert-dialog: its look and open / close animation), with a title row and its ×.
+ * Closed by Esc or the ×. Mounted while open (the callers' `{x && <Dialog …/>}`): it plays its closing animation
+ * before telling onClose. Portaled to the window, so it's over Code's list too (where the panel's own area is hidden).
  */
-export function Dialog({ title, onClose, children, wide, whole }: { title: string; onClose: () => void; children: React.ReactNode; wide?: boolean; whole?: boolean }) {
-  const box = usePortalContainer();
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
-  }, [onClose]);
-  return createPortal(
-    <div className="fade fixed inset-0 z-50 flex items-start justify-center bg-black/30 p-4 pt-[12vh]" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={`zoom w-full ${wide ? "max-w-xl" : "max-w-md"} rounded-xl border bg-popover text-popover-foreground shadow-lg`}>
+export function Dialog({ title, onClose, children, wide }: { title: string; onClose: () => void; children: React.ReactNode; wide?: boolean; whole?: boolean }) {
+  const [open, setOpen] = useState(true);
+  const close = () => {
+    setOpen(false);
+    setTimeout(onClose, LEAVE_MS);
+  };
+  return (
+    <AlertDialog open={open} onOpenChange={(o) => !o && close()}>
+      <AlertDialogContent className={`gap-0 bg-popover p-0 text-popover-foreground ${wide ? "sm:max-w-xl" : "sm:max-w-md"}`}>
         <div className="flex items-center justify-between border-b px-4 py-2.5">
-          <div className="text-[14px] font-semibold">{title}</div>
-          <button className="rounded-md p-1 text-muted-foreground hover:bg-accent" onClick={onClose} aria-label="关闭">
+          <AlertDialogTitle className="text-[14px] font-semibold">{title}</AlertDialogTitle>
+          <button className="rounded-md p-1 text-muted-foreground hover:bg-accent" onClick={close} aria-label="关闭">
             <X className="size-4" />
           </button>
         </div>
         <div className="p-4">{children}</div>
-      </div>
-    </div>,
-    (!whole && box) || document.body,
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
 
