@@ -97,8 +97,8 @@ export function writing_read(input: { name?: string }, ctx: Ctx) {
   return input.name ? writingRead({ name: input.name }, ctx) : writingList(undefined, ctx);
 }
 
-export function writing_update(input: { name: string; text: string; etag?: string }, ctx: Ctx) {
-  writingSave(input, ctx);
+export async function writing_update(input: { name: string; text: string; etag?: string }, ctx: Ctx) {
+  await writingSave(input, ctx);
   return { ok: true, gerdrCard: { title: `记下了：${input.name}的写法`, body: "在面板的「写法」页能看到和改", tone: "ok" } };
 }
 
