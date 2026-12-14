@@ -123,7 +123,9 @@ export default function NotePage() {
   }, [flush, id]);
 
   const cur: NoteMeta | undefined = note && note.id === id ? ({ ...note, ...meta } as NoteMeta) : undefined;
-  usePageTitle(cur ? `${cur.icon ? `${cur.icon} ` : ""}${untitled(cur)}` : undefined);
+  // From the page list when the page itself isn't loaded yet: the pane's title is right on the first frame
+  const named = cur ?? notes.byId.get(id);
+  usePageTitle(named ? `${named.icon ? `${named.icon} ` : ""}${untitled(named)}` : undefined);
   const kids = notes.kids.get(id) ?? [];
   const trail = useMemo(() => {
     const out: NoteMeta[] = [];
