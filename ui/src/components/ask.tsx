@@ -74,7 +74,7 @@ function AskBox({ req, onDone }: { req: Req; onDone: () => void }) {
         <Button
           ref={okBtn}
           onClick={() => finish(true)}
-          className={req.kind === "confirm" && req.danger ? "bg-bad text-white hover:bg-bad/90" : undefined}
+          variant={req.kind === "confirm" && req.danger ? "danger" : "default"}
         >
           {req.ok ?? (req.kind === "confirm" && req.danger ? "删除" : "确定")}
         </Button>
