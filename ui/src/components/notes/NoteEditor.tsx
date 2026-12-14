@@ -45,12 +45,14 @@ import {
   Trash2,
   Type,
 } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import clsx from "clsx";
 import { toast } from "@gerdr/core";
 import { noteOfHref, noteOfPath, untitled, type NoteMeta } from "../../lib/notes";
 import { promptDialog } from "../ask";
-import { PageMenu } from "./PageMenu";
+import { LEAVE_MS, PageMenu } from "./PageMenu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@gerdr/chat/ui/dropdown-menu";
+import { Popover, PopoverAnchor, PopoverContent } from "@gerdr/chat/ui/popover";
 
 // ---- Markdown written as people write it (from core MdEditor.tsx: keep the two in step) ----
 
@@ -619,47 +621,54 @@ export default function NoteEditor({
   );
 }
 
-/** The / and [[ menus under the caret. An item's pick runs the suggestion's command (which removes the typed /query). */
-function Menu({ state, host, onHover }: { state: MenuState; host: React.RefObject<HTMLDivElement | null>; onHover: (i: number) => void }) {
+/** A rectangle Radix's popper can hang a popover from (a caret, a selection): its virtualRef. */
+const virtualAt = (rect: () => DOMRect | null) => ({ current: { getBoundingClientRect: () => rect() ?? new DOMRect() } });
+
+/**
+ * The / and [[ menus under the caret, in Gerdr's popover (@gerdr/chat/ui: its look and opening animation; it flips
+ * above the caret near the window's bottom). The typing stays in the editor: the suggestion plugin moves and picks
+ * (↑↓ Enter), closes it (Esc, the caret leaving), and an item's pick runs its command (which removes the typed /query).
+ */
+function Menu({ state, onHover }: { state: MenuState; host: React.RefObject<HTMLDivElement | null>; onHover: (i: number) => void }) {
   const box = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
-  useLayoutEffect(() => {
-    const r = state.rect;
-    const el = box.current;
-    const h0 = host.current?.getBoundingClientRect();
-    if (!r || !el || !h0) return;
-    const h = el.offsetHeight;
-    const below = r.bottom + 6 + h < window.innerHeight;
-    const left = Math.max(0, Math.min(r.left - h0.left, h0.width - el.offsetWidth));
-    setPos({ left, top: (below ? r.bottom + 6 : r.top - h - 6) - h0.top });
-  }, [state.rect, state.items.length, host]);
+  const rect = useRef(state.rect);
+  rect.current = state.rect;
+  const anchor = useMemo(() => virtualAt(() => rect.current ?? null), []);
   useEffect(() => {
     box.current?.querySelector<HTMLElement>(`[data-i="${state.index}"]`)?.scrollIntoView({ block: "nearest" });
   }, [state.index]);
   return (
-    <div
-      ref={box}
-      className="absolute z-50 max-h-80 w-64 overflow-y-auto rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg"
-      style={pos ? { left: pos.left, top: pos.top } : { visibility: "hidden", left: 0, top: 0 }}
-      onMouseDown={(e) => e.preventDefault()}
-    >
-      <div className="px-2 pt-1 pb-1 text-[11px] text-muted-foreground">{state.kind === "slash" ? "块" : "链接到页面"}</div>
-      {!state.items.length && <div className="px-2 py-1.5 text-[12px] text-muted-foreground">{state.kind === "slash" ? "没有这种块" : "没有这样的页面"}</div>}
-      {state.items.map((it, i) => (
-        <button
-          key={it.key}
-          data-i={i}
-          type="button"
-          onMouseEnter={() => onHover(i)}
-          onClick={it.pick}
-          className={clsx("flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-[13px]", i === state.index && "bg-accent")}
-        >
-          <span className="flex size-6 shrink-0 items-center justify-center rounded-sm border bg-background text-muted-foreground">{it.icon}</span>
-          <span className="min-w-0 flex-1 truncate">{it.label}</span>
-          {it.hint && <span className="shrink-0 text-[11px] text-muted-foreground">{it.hint}</span>}
-        </button>
-      ))}
-    </div>
+    <Popover open>
+      <PopoverAnchor virtualRef={anchor as never} />
+      <PopoverContent
+        ref={box}
+        side="bottom"
+        align="start"
+        sideOffset={6}
+        updatePositionStrategy="always"
+        className="max-h-80 w-64 overflow-y-auto p-1"
+        onOpenAutoFocus={(e) => e.preventDefault()}
+        onCloseAutoFocus={(e) => e.preventDefault()}
+        onMouseDown={(e) => e.preventDefault()}
+      >
+        <div className="px-2 pt-1 pb-1 text-[11px] text-muted-foreground">{state.kind === "slash" ? "块" : "链接到页面"}</div>
+        {!state.items.length && <div className="px-2 py-1.5 text-[12px] text-muted-foreground">{state.kind === "slash" ? "没有这种块" : "没有这样的页面"}</div>}
+        {state.items.map((it, i) => (
+          <button
+            key={it.key}
+            data-i={i}
+            type="button"
+            onMouseEnter={() => onHover(i)}
+            onClick={it.pick}
+            className={clsx("flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-[13px]", i === state.index && "bg-accent")}
+          >
+            <span className="flex size-6 shrink-0 items-center justify-center rounded-sm border bg-background text-muted-foreground">{it.icon}</span>
+            <span className="min-w-0 flex-1 truncate">{it.label}</span>
+            {it.hint && <span className="shrink-0 text-[11px] text-muted-foreground">{it.hint}</span>}
+          </button>
+        ))}
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -834,71 +843,79 @@ function BlockHandle({ editor }: { editor: Editor }) {
   );
 }
 
+/**
+ * A block's menu (a click on its ⋮⋮): Gerdr's dropdown menu (@gerdr/chat/ui), hanging from the handle. Mounted while
+ * open; closed, it plays its closing animation before telling onClose.
+ */
 function BlockMenu({ editor, pos, top, onClose }: { editor: Editor; pos: number; top: number; onClose: () => void }) {
-  useEffect(() => {
-    const off = (e: MouseEvent) => !(e.target as HTMLElement).closest?.(".note-block-menu") && onClose();
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("mousedown", off);
-    window.addEventListener("keydown", esc);
-    return () => {
-      window.removeEventListener("mousedown", off);
-      window.removeEventListener("keydown", esc);
-    };
-  }, [onClose]);
-  const node = editor.state.doc.nodeAt(pos);
-  const turn = (f: (c: ReturnType<Editor["chain"]>) => ReturnType<Editor["chain"]>) => {
-    f(editor.chain().focus().setTextSelection(pos + 1)).run();
-    onClose();
+  const [open, setOpen] = useState(true);
+  const close = () => {
+    setOpen(false);
+    setTimeout(onClose, LEAVE_MS);
   };
+  const node = editor.state.doc.nodeAt(pos);
+  const turn = (f: (c: ReturnType<Editor["chain"]>) => ReturnType<Editor["chain"]>) => f(editor.chain().focus().setTextSelection(pos + 1)).run();
   const textual = node && ["paragraph", "heading"].includes(node.type.name);
   const row = (label: string, icon: ReactNode, run: () => void, danger?: boolean) => (
-    <button type="button" onClick={run} className={clsx("flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-[13px] hover:bg-accent", danger && "text-bad")}>
-      <span className="text-muted-foreground">{icon}</span>
+    <DropdownMenuItem variant={danger ? "destructive" : "default"} onSelect={run} className="text-[13px]">
+      {icon}
       {label}
-    </button>
+    </DropdownMenuItem>
   );
   return (
-    <div className="note-block-menu absolute left-0 z-50 w-52 rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg" style={{ top }} onMouseDown={(e) => e.preventDefault()}>
-      {row("删除", <Trash2 className={ic} />, () => (editor.chain().focus().setNodeSelection(pos).deleteSelection().run(), onClose()), true)}
-      {row("复制一份", <Copy className={ic} />, () => {
-        if (node) editor.chain().focus().insertContentAt(pos + node.nodeSize, node.toJSON()).run();
-        onClose();
-      })}
-      {textual && (
-        <>
-          <div className="mx-1 my-1 border-t" />
-          <div className="px-2 pt-0.5 pb-1 text-[11px] text-muted-foreground">转成</div>
-          {row("正文", <Type className={ic} />, () => turn((c) => c.setParagraph()))}
-          {row("标题 1", <Heading1 className={ic} />, () => turn((c) => c.setHeading({ level: 1 })))}
-          {row("标题 2", <Heading2 className={ic} />, () => turn((c) => c.setHeading({ level: 2 })))}
-          {row("标题 3", <Heading3 className={ic} />, () => turn((c) => c.setHeading({ level: 3 })))}
-          {row("无序列表", <List className={ic} />, () => turn((c) => c.toggleBulletList()))}
-          {row("待办", <ListChecks className={ic} />, () => turn((c) => c.toggleTaskList()))}
-          {row("引用", <Quote className={ic} />, () => turn((c) => c.toggleBlockquote()))}
-        </>
-      )}
-    </div>
+    <DropdownMenu open={open} onOpenChange={(o) => !o && close()} modal={false}>
+      <DropdownMenuTrigger asChild>
+        <span aria-hidden className="pointer-events-none absolute -left-[32px] size-0" style={{ top: top - 2 }} />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-52" onCloseAutoFocus={(e) => e.preventDefault()}>
+        {row("删除", <Trash2 className={ic} />, () => editor.chain().focus().setNodeSelection(pos).deleteSelection().run(), true)}
+        {row("复制一份", <Copy className={ic} />, () => {
+          if (node) editor.chain().focus().insertContentAt(pos + node.nodeSize, node.toJSON()).run();
+        })}
+        {textual && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel className="py-1 text-[11px] font-normal text-muted-foreground">转成</DropdownMenuLabel>
+            {row("正文", <Type className={ic} />, () => turn((c) => c.setParagraph()))}
+            {row("标题 1", <Heading1 className={ic} />, () => turn((c) => c.setHeading({ level: 1 })))}
+            {row("标题 2", <Heading2 className={ic} />, () => turn((c) => c.setHeading({ level: 2 })))}
+            {row("标题 3", <Heading3 className={ic} />, () => turn((c) => c.setHeading({ level: 3 })))}
+            {row("无序列表", <List className={ic} />, () => turn((c) => c.toggleBulletList()))}
+            {row("待办", <ListChecks className={ic} />, () => turn((c) => c.toggleTaskList()))}
+            {row("引用", <Quote className={ic} />, () => turn((c) => c.toggleBlockquote()))}
+          </>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
 // ---- the selection bar ----
 
-function SelectionBar({ editor, host }: { editor: Editor; host: React.RefObject<HTMLDivElement | null> }) {
+/**
+ * The format bar over selected text, in Gerdr's popover (@gerdr/chat/ui): it hangs over the selection (under it when
+ * there's no room above) and comes and goes with Gerdr's animation. Focus stays in the text.
+ */
+function SelectionBar({ editor }: { editor: Editor; host: React.RefObject<HTMLDivElement | null> }) {
   const { from, to, empty } = editor.state.selection;
   const isText = !empty && editor.state.selection.constructor.name !== "NodeSelection" && editor.isFocused;
-  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
-  useLayoutEffect(() => {
-    if (!isText) return setPos(null);
-    try {
-      const a = editor.view.coordsAtPos(from);
-      const b = editor.view.coordsAtPos(to);
-      const h = host.current!.getBoundingClientRect();
-      setPos({ left: Math.max(0, (a.left + b.left) / 2 - 90 - h.left), top: Math.min(a.top, b.top) - 40 - h.top });
-    } catch {
-      setPos(null);
-    }
-  }, [editor, from, to, isText, host]);
-  if (!isText || !pos) return null;
+  const sel = useRef({ from, to });
+  if (isText) sel.current = { from, to };
+  const anchor = useMemo(
+    () =>
+      virtualAt(() => {
+        try {
+          const a = editor.view.coordsAtPos(sel.current.from);
+          const b = editor.view.coordsAtPos(sel.current.to);
+          const top = Math.min(a.top, b.top);
+          const left = Math.min(a.left, b.left);
+          return new DOMRect(left, top, Math.max(a.left, b.left) - left || 1, Math.max(a.bottom, b.bottom) - top);
+        } catch {
+          return null;
+        }
+      }),
+    [editor],
+  );
   const c = () => editor.chain().focus();
   const items = [
     { k: "b", icon: Bold, on: editor.isActive("bold"), run: () => c().toggleBold().run(), t: "粗体" },
@@ -917,12 +934,23 @@ function SelectionBar({ editor, host }: { editor: Editor; host: React.RefObject<
     },
   ];
   return (
-    <div className="absolute z-40 flex items-center gap-0.5 rounded-lg border bg-popover p-0.5 shadow-lg" style={pos} onMouseDown={(e) => e.preventDefault()}>
-      {items.map(({ k, icon: Icon, on, run, t }) => (
-        <button key={k} type="button" title={t} onClick={run} className={clsx("flex size-7 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground", on && "bg-accent text-foreground")}>
-          <Icon className="size-4" />
-        </button>
-      ))}
-    </div>
+    <Popover open={isText}>
+      <PopoverAnchor virtualRef={anchor as never} />
+      <PopoverContent
+        side="top"
+        sideOffset={8}
+        updatePositionStrategy="always"
+        className="flex w-auto items-center gap-0.5 p-0.5"
+        onOpenAutoFocus={(e) => e.preventDefault()}
+        onCloseAutoFocus={(e) => e.preventDefault()}
+        onMouseDown={(e) => e.preventDefault()}
+      >
+        {items.map(({ k, icon: Icon, on, run, t }) => (
+          <button key={k} type="button" title={t} onClick={run} className={clsx("flex size-7 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground", on && "bg-accent text-foreground")}>
+            <Icon className="size-4" />
+          </button>
+        ))}
+      </PopoverContent>
+    </Popover>
   );
 }

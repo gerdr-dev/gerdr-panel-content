@@ -15,6 +15,7 @@ import { useOpenPanelPage } from "../../lib/place";
 import { usePageTitle } from "../../lib/code";
 import NoteEditor, { type NoteEditorApi } from "../../components/notes/NoteEditor";
 import { PageMenu } from "../../components/notes/PageMenu";
+import { Popover, PopoverContent, PopoverTrigger } from "@gerdr/chat/ui/popover";
 import { Combo } from "../../components/notes/Combo";
 import { FavAdd, FavBar, FavFiles, useFav, useWork, WorkBar, WorkFiles } from "../../components/notes/Work";
 
@@ -232,17 +233,23 @@ function Head({ cur, onChange, onEnter }: { cur: NoteMeta; onChange: (p: Patch, 
   return (
     <div className="group/head mb-4">
       <div className="relative">
+        <Popover open={picking} onOpenChange={setPicking}>
+        <PopoverTrigger asChild>
         {cur.icon ? (
-          <button onClick={() => setPicking(true)} className="mb-2 -ml-1 rounded-md px-1 text-[56px] leading-none hover:bg-accent">
+          <button className="mb-2 -ml-1 rounded-md px-1 text-[56px] leading-none hover:bg-accent">
             {cur.icon}
           </button>
         ) : (
-          <button onClick={() => setPicking(true)} className="mb-1 flex items-center gap-1 rounded-md px-1.5 py-1 text-[12px] text-muted-foreground opacity-0 group-hover/head:opacity-100 hover:bg-accent">
+          <button className="mb-1 flex items-center gap-1 rounded-md px-1.5 py-1 text-[12px] text-muted-foreground opacity-0 group-hover/head:opacity-100 hover:bg-accent">
             <Smile className="size-3.5" />
             加图标
           </button>
         )}
-        {picking && <EmojiPicker onPick={(e) => (onChange({ icon: (e ?? null) as string | undefined }, true), setPicking(false))} onClose={() => setPicking(false)} />}
+        </PopoverTrigger>
+        <PopoverContent align="start" className="w-72 p-2">
+          <EmojiPicker onPick={(e) => (onChange({ icon: (e ?? null) as string | undefined }, true), setPicking(false))} />
+        </PopoverContent>
+        </Popover>
       </div>
       <textarea
         ref={title}
@@ -263,16 +270,11 @@ function Head({ cur, onChange, onEnter }: { cur: NoteMeta; onChange: (p: Patch, 
   );
 }
 
-function EmojiPicker({ onPick, onClose }: { onPick: (e: string | null) => void; onClose: () => void }) {
-  const ref = useRef<HTMLDivElement>(null);
+/** The icons to pick from, in Gerdr's popover (Head). */
+function EmojiPicker({ onPick }: { onPick: (e: string | null) => void }) {
   const [own, setOwn] = useState("");
-  useEffect(() => {
-    const off = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && onClose();
-    window.addEventListener("mousedown", off);
-    return () => window.removeEventListener("mousedown", off);
-  }, [onClose]);
   return (
-    <div ref={ref} className="absolute top-full left-0 z-50 w-72 rounded-lg border bg-popover p-2 shadow-lg">
+    <div>
       <div className="grid grid-cols-8 gap-0.5">
         {EMOJI.map((e) => (
           <button key={e} onClick={() => onPick(e)} className="flex size-8 items-center justify-center rounded-sm text-[20px] hover:bg-accent">

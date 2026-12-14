@@ -1,9 +1,11 @@
 // A text field with the panel's own suggestion list (in place of <datalist>, which the browser draws as a system
-// dropdown): typed text filters the options, ↑↓ moves, Enter picks (or takes what's typed), Esc closes.
+// dropdown): typed text filters the options, ↑↓ moves, Enter picks (or takes what's typed), Esc closes. The list is
+// Gerdr's own popover (@gerdr/chat/ui): its look and open / close animation; the typing stays in the field.
 
 import { useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import { Plus } from "lucide-react";
+import { Popover, PopoverAnchor, PopoverContent } from "@gerdr/chat/ui/popover";
 
 export function Combo({
   value,
@@ -45,7 +47,9 @@ export function Combo({
     }
   };
   return (
+    <Popover open={open && items.length > 0} onOpenChange={(o) => !o && setOpen(false)}>
     <div className="relative min-w-24 flex-1">
+      <PopoverAnchor asChild>
       <input
         ref={input}
         value={value}
@@ -70,8 +74,15 @@ export function Combo({
         }}
         className={clsx("h-7 w-full rounded-md bg-transparent px-1.5 outline-none placeholder:text-muted-foreground/50 hover:bg-accent/60 focus:bg-accent/60", className)}
       />
-      {open && items.length > 0 && (
-        <div className="absolute top-full left-0 z-50 mt-1 max-h-64 w-56 overflow-y-auto rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg" onMouseDown={(e) => e.preventDefault()}>
+      </PopoverAnchor>
+      <PopoverContent
+        align="start"
+        className="max-h-64 w-56 overflow-y-auto p-1"
+        onOpenAutoFocus={(e) => e.preventDefault()}
+        onCloseAutoFocus={(e) => e.preventDefault()}
+        onInteractOutside={(e) => e.target === input.current && e.preventDefault()}
+        onMouseDown={(e) => e.preventDefault()}
+      >
           {items.map((o, k) => {
             const fresh = o.startsWith("\u0000");
             return (
@@ -87,8 +98,8 @@ export function Combo({
               </button>
             );
           })}
-        </div>
-      )}
+      </PopoverContent>
     </div>
+    </Popover>
   );
 }
