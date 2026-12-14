@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Bookmark, FileText, FolderOpen, LayoutList, PenLine, Plus, Search, Sparkles, UserRound } from "lucide-react";
+import { Bookmark, FileText, LayoutList, PenLine, Plus, Search, Sparkles } from "lucide-react";
 import clsx from "clsx";
 import * as core from "@gerdr/core";
 import { onShowSession, useSession, useSessions, useUnread } from "@gerdr/core";
@@ -8,6 +8,8 @@ import { STATUS_LABEL, STATUS_TONE, useRun, type Content } from "../lib/data";
 import { useOpenPanelPage } from "../lib/place";
 import { CodeRow, newCodeTab, Section, showInCodeView, Stack, useCodeDirs, useCodeNoun, useCodeOrder, useCodeOverview, useCodeRows, useCodeStart } from "../lib/code";
 import { NewContent } from "./NewContent";
+import { Dialog } from "./Dialog";
+import { FavAdd } from "./notes/Work";
 import { NoteTree } from "./notes/NoteTree";
 import { notePath, untitled, useNotes } from "../lib/notes";
 import { run as runFn } from "../lib/gerdr";
@@ -100,6 +102,7 @@ function useNoteSearch() {
  */
 export function Side() {
   const [creating, setCreating] = useState(false);
+  const [keeping, setKeeping] = useState(false);
   const start = useStartChat();
   const openPage = useOpenPanelPage();
   const newNote = async () => openPage(notePath((await runFn<{ id: string }>("notes.save", { title: "" })).id));
@@ -107,7 +110,17 @@ export function Side() {
     openPage(notePath(c.page));
     if (c.session) showInCodeView(c.session, { beside: true });
   };
-  const dialog = creating && <NewContent whole onClose={() => setCreating(false)} onMade={made} />;
+  const dialog = (
+    <>
+      {creating && <NewContent whole onClose={() => setCreating(false)} onMade={made} />}
+      {keeping && (
+        <Dialog title="收藏一个好作品" onClose={() => setKeeping(false)} wide whole>
+          <FavAdd autoFocus onDone={() => setKeeping(false)} />
+          <p className="-mt-2 text-[12px] text-muted-foreground">收成「收藏」下面的一页，开一段对话拆解它为什么好、哪些手法你能借鉴。</p>
+        </Dialog>
+      )}
+    </>
+  );
   if (!Stack || !Section)
     return (
       <div className="flex h-full min-h-0 flex-col">
@@ -129,6 +142,9 @@ export function Side() {
             <IconButton title="新作品（可以直接交给 AI 写）" onClick={() => setCreating(true)}>
               <Sparkles className="size-3.5" />
             </IconButton>
+            <IconButton title="收藏一个好作品（AI 拆解）" onClick={() => setKeeping(true)}>
+              <Bookmark className="size-3.5" />
+            </IconButton>
             <AddButton title="新建一页" onClick={newNote} />
           </span>
         }
@@ -144,22 +160,11 @@ export function Side() {
 }
 
 /**
- * The 内容 tree (every page: works, 写法, notes) with the pages every content shares under it (收藏夹, 资料库, 我的定位;
- * 写法 is a page of the tree now). The person, 2026-12-14: 「我的所有内容也要放在这里面…也不应该单独存在一个内容」.
+ * The 内容 tree: every page (works, 收藏, 写法, 我的定位, notes). The person, 2026-12-14: 「我的所有内容也要放在这里面」,
+ * then 收藏夹 / 资料库 / 我的定位 under it went too (收藏 and 我的定位 became pages, 资料库 had never held anything).
  */
 export function ContentTree({ className, flush }: { className?: string; flush?: boolean }) {
-  const open = useOpenPanelPage();
-  const front = useCodeRows().find((r) => r.kind === "page" && r.current)?.page?.path;
-  return (
-    <div className={clsx("flex flex-col", className)}>
-      <NoteTree className="min-h-0 flex-1" flush={flush} />
-      <div className={clsx("flex shrink-0 flex-wrap gap-0.5 border-t pt-1 pb-1.5", !flush && "px-2")}>
-        <Place icon={<Bookmark />} label="收藏夹" on={front === "/favorites" || !!front?.startsWith("/f/")} onClick={() => open("/favorites")} />
-        <Place icon={<FolderOpen />} label="资料库" on={front === "/library"} onClick={() => open("/library")} />
-        <Place icon={<UserRound />} label="我的定位" on={front === "/profile"} onClick={() => open("/profile")} />
-      </div>
-    </div>
-  );
+  return <NoteTree className={className} flush={flush} />;
 }
 
 // In Code's frame (our own screen) the sidebar already keeps a margin from its edges, so the lists add none: theirs on top
@@ -249,10 +254,8 @@ export function Contents({
       {places && (
         // Wrapping whole entries, never their names: in a narrow sidebar four in a row broke 收藏夹 onto two lines
         <div className={clsx("flex shrink-0 flex-wrap gap-0.5 pb-1.5", !flush && "px-2")}>
-          <Place icon={<Bookmark />} label="收藏夹" on={front === "/favorites" || !!front?.startsWith("/f/")} onClick={() => open("/favorites")} />
-          <Place icon={<FolderOpen />} label="资料库" on={front === "/library"} onClick={() => open("/library")} />
+          <Place icon={<Bookmark />} label="收藏" on={front === "/favorites"} onClick={() => open("/favorites")} />
           <Place icon={<PenLine />} label="写法" on={front === "/writing"} onClick={() => open("/writing")} />
-          <Place icon={<UserRound />} label="我的定位" on={front === "/profile"} onClick={() => open("/profile")} />
         </div>
       )}
       {creating && (
@@ -339,7 +342,7 @@ function AddButton({ title, onClick }: { title: string; onClick: () => void }) {
   );
 }
 
-/** One of the pages every content shares (收藏夹, 资料库, 写法, 我的定位): small, under the contents. */
+/** One of the pages every content shares (收藏, 写法): small, under the contents. */
 function Place({ icon, label, on, onClick }: { icon: React.ReactElement<{ className?: string }>; label: string; on: boolean; onClick: () => void }) {
   return (
     <button

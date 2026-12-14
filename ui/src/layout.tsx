@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { Bookmark, FileText, FolderOpen, UserRound } from "lucide-react";
+import { FileText } from "lucide-react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import clsx from "clsx";
 import { onShowSession, PhoneBar, usePhoneMenu } from "@gerdr/core";
@@ -14,12 +14,8 @@ import { AskHost } from "./components/ask";
 // Drawn outside its own screen (a composed panel's block, a split: usePanelPane) there is no menu and no list
 // column, and wide means the page's own box is: a block is a list's width, so it is the list alone, and what is picked
 // there opens in a pane on the right, the content without the list again beside it.
-const MENU = [
-  { to: "/", label: "内容", icon: FileText, end: true },
-  { to: "/favorites", label: "收藏夹", icon: Bookmark, end: false },
-  { to: "/library", label: "资料库", icon: FolderOpen, end: true },
-  { to: "/profile", label: "我的定位", icon: UserRound, end: true },
-];
+// Only 内容 since 2026-12-14: 收藏 and 我的定位 are pages of its tree, 资料库 went (the person: 都可以不要了).
+const MENU = [{ to: "/", label: "内容", icon: FileText, end: true }];
 
 // Its own screen, where Gerdr can: Code of its own, the contents and the conversations as its list (components/Side.tsx),
 // a content's page and each conversation as panes on the right. The menu-and-page screen below is for a Gerdr without
@@ -72,7 +68,7 @@ function Frame({ own }: { own: boolean }) {
   // 内容 stays lit on a content's own page (/c/<id>)
   // 内容 is the tree's overview and every page of it (a content's /c/<id> goes on to its page)
   const inContents = path === "/" || path === "/notes" || path.startsWith("/n/") || path.startsWith("/c/");
-  const active = (to: string) => (to === "/" ? inContents : to === "/favorites" ? path === to || path.startsWith("/f/") : path === to);
+  const active = (to: string) => (to === "/" ? inContents : path === to);
   const wide = useWide();
   return (
     <div className="flex h-full">
@@ -96,7 +92,8 @@ function Frame({ own }: { own: boolean }) {
         {/* On a phone the pages ride in Gerdr's top bar, right of ☰ (PhoneBar), instead of a strip of their own.
             A content's own page puts its header there instead: it has its back arrow, the drawer has these pages */}
         {/* A part (/part/…) is a list for a block, with no menu of its own */}
-        {!path.startsWith("/c/") && !path.startsWith("/part/") && (
+        {/* One entry is no choice: no row of tabs for it */}
+        {MENU.length > 1 && !path.startsWith("/c/") && !path.startsWith("/part/") && (
           <PhoneBar>
             <nav className="flex min-w-0 gap-0.5 overflow-x-auto md:hidden [scrollbar-width:none]">
               {MENU.map((it) => (

@@ -7,7 +7,7 @@
     {
       "path": "/",
       "title": "目录",
-      "description": "你的所有内容，一页页像 Notion：作品、写法、拆解、运营和做视频的笔记",
+      "description": "你的所有内容，一页页像 Notion：作品、收藏、写法、我的定位和各种笔记",
       "descriptions": {
         "en": "All your content as pages, like Notion: works, how you write, notes"
       }
@@ -18,36 +18,6 @@
       "description": "这个面板里和 AI 的对话",
       "descriptions": {
         "en": "Your conversations with this panel's AI"
-      }
-    },
-    {
-      "path": "/favorites",
-      "title": "收藏夹",
-      "page": true,
-      "icon": "sparkles",
-      "description": "收着的好作品，交给 AI 拆解",
-      "descriptions": {
-        "en": "Good work you kept, taken apart by AI"
-      }
-    },
-    {
-      "path": "/library",
-      "title": "资料库",
-      "page": true,
-      "icon": "book",
-      "description": "几篇内容共用的素材文件夹",
-      "descriptions": {
-        "en": "A shared folder of material for your contents"
-      }
-    },
-    {
-      "path": "/profile",
-      "title": "我的定位",
-      "page": true,
-      "icon": "compass",
-      "description": "你是谁、写给谁、什么语气，AI 照这个写",
-      "descriptions": {
-        "en": "Who you are, who you write for, your tone: what AI writes from"
       }
     }
   ]

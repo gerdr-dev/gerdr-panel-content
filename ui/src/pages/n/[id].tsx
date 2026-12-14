@@ -16,7 +16,7 @@ import { usePageTitle } from "../../lib/code";
 import NoteEditor, { type NoteEditorApi } from "../../components/notes/NoteEditor";
 import { PageMenu } from "../../components/notes/PageMenu";
 import { Combo } from "../../components/notes/Combo";
-import { useWork, WorkBar, WorkFiles } from "../../components/notes/Work";
+import { FavAdd, FavBar, FavFiles, useFav, useWork, WorkBar, WorkFiles } from "../../components/notes/Work";
 
 const EMOJI = "📝 📒 📕 📗 📘 📙 📄 📌 📎 💡 🧠 🎯 🚀 🔥 ⭐ ✅ 🧩 🛠️ ⚙️ 🎨 🎬 🎮 🎵 📷 📈 📊 💬 ✍️ 🗂️ 🗒️ 🧪 🌱 🌍 🏠 💼 🧭 🔍 ❤️ 😀 🤖 🦊 🐱 🍀 ☕ 🌙 ⚡ 🔖 🏷️".split(" ");
 
@@ -28,6 +28,7 @@ export default function NotePage() {
   const { data: note, error } = useRun<Note>("notes.get", { id }, NOTES_DIR);
   const open = useOpenPanelPage();
   const work = useWork(note?.id === id ? note.content : undefined);
+  const fav = useFav(note?.id === id ? note.favorite : undefined);
 
   // What this page last loaded or saved: a load that differs from it came from elsewhere
   const known = useRef<{ body: string; etag: string } | null>(null);
@@ -158,6 +159,8 @@ export default function NotePage() {
         <div className="mx-auto w-full max-w-[860px] px-14 pt-10 pb-40 max-sm:px-6">
           <Head cur={cur} onChange={change} onEnter={() => editorApi.current?.focusStart()} />
           {work && <WorkBar c={work} />}
+          {fav && <FavBar x={fav} />}
+          {kids.some((k) => k.favorite) && <FavAdd />}
           <NoteEditor
             key={`${id}:${shown.v}`}
             value={shown.body}
@@ -170,6 +173,7 @@ export default function NotePage() {
           />
           <Children kids={kids} onOpen={(nid) => open(notePath(nid))} onAdd={async () => open(notePath((await subpage()).id))} />
           {work && <WorkFiles c={work} />}
+          {fav && <FavFiles x={fav} />}
         </div>
       </div>
     </div>
@@ -205,7 +209,7 @@ function TopBar({ trail, cur, state, onOpen, onHome, onRemoved }: { trail: NoteM
         <button onClick={() => setMenu((m) => !m)} className="flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent">
           <MoreHorizontal className="size-4" />
         </button>
-        {menu && <PageMenu id={cur.id} work={!!cur.content} onClose={() => setMenu(false)} onOpen={onOpen} onRemoved={onRemoved} />}
+        {menu && <PageMenu id={cur.id} work={!!(cur.content || cur.favorite)} onClose={() => setMenu(false)} onOpen={onOpen} onRemoved={onRemoved} />}
       </div>
     </div>
   );
@@ -390,7 +394,7 @@ function Children({ kids, onOpen, onAdd }: { kids: NoteMeta[]; onOpen: (id: stri
           {k.description && <span className="min-w-0 flex-1 truncate text-[12px] text-muted-foreground">{k.description}</span>}
         </button>
       ))}
-      {menu && <PageMenu id={menu.n.id} work={!!menu.n.content} at={{ left: menu.left, top: menu.top }} onClose={() => setMenu(null)} onOpen={onOpen} onRemoved={() => {}} />}
+      {menu && <PageMenu id={menu.n.id} work={!!(menu.n.content || menu.n.favorite)} at={{ left: menu.left, top: menu.top }} onClose={() => setMenu(null)} onOpen={onOpen} onRemoved={() => {}} />}
     </div>
   );
 }

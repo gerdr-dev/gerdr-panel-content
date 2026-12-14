@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ChevronRight, FileText, MoreHorizontal, Plus, Sparkles } from "lucide-react";
 import { useSessions } from "@gerdr/core";
-import { STATUS_LABEL, STATUS_TONE, useRun, type Content } from "../../lib/data";
+import { FAV_LABEL, FAV_TONE, STATUS_LABEL, STATUS_TONE, useRun, type Content, type Favorite } from "../../lib/data";
 import clsx from "clsx";
 import { run } from "../../lib/gerdr";
 import { notePath, untitled, useNotes, type Note, type NoteMeta } from "../../lib/notes";
@@ -34,6 +34,9 @@ export function NoteTree({ className, flush }: { className?: string; flush?: boo
   const works = useMemo(() => new Map((contents ?? []).map((c) => [c.id, c])), [contents]);
   const busy = useSessions((s) => !!s.tags?.content && (s.status === "running" || s.status === "waiting")) as { tags?: Record<string, string> }[];
   const working = useMemo(() => new Set(busy.map((s) => s.tags!.content)), [busy]);
+  // A favourite says only what's worth a look: being taken apart, failed, or done and not seen yet
+  const { data: favList } = useRun<Favorite[]>("favorites.list");
+  const favs = useMemo(() => new Map((favList ?? []).map((x) => [x.id, x])), [favList]);
 
   // The open page's parents unfold, so it can be seen in the tree
   useEffect(() => {
@@ -72,6 +75,7 @@ export function NoteTree({ className, flush }: { className?: string; flush?: boo
           n={n}
           work={n.content ? works.get(n.content) : undefined}
           working={!!n.content && working.has(n.content)}
+          fav={n.favorite ? favs.get(n.favorite) : undefined}
           depth={depth}
           hasKids={!!kids.get(n.id)?.length}
           unfolded={unfolded.has(n.id)}
@@ -103,6 +107,7 @@ export function NoteTree({ className, flush }: { className?: string; flush?: boo
 function Row(p: {
   n: NoteMeta;
   work?: Content;
+  fav?: Favorite;
   working: boolean;
   depth: number;
   hasKids: boolean;
@@ -155,7 +160,16 @@ function Row(p: {
           <span className={clsx("text-[11px]", STATUS_TONE[p.work.status])}>{STATUS_LABEL[p.work.status]}</span>
         </span>
       )}
-      <span className={clsx("shrink-0 items-center", menu ? "flex" : p.work ? "hidden group-hover/row:flex" : "flex invisible group-hover/row:visible")}>
+      {p.fav && (p.fav.status !== "done" || p.fav.fresh) && (
+        <span className={clsx("flex shrink-0 items-center gap-1.5", !menu && "group-hover/row:hidden")}>
+          {p.fav.status === "done" ? (
+            <span className="size-1.5 rounded-full bg-brand" title="AI 拆解完了" />
+          ) : (
+            <span className={clsx("text-[11px]", FAV_TONE[p.fav.status], p.fav.status === "analyzing" && "animate-pulse")}>{FAV_LABEL[p.fav.status]}</span>
+          )}
+        </span>
+      )}
+      <span className={clsx("shrink-0 items-center", menu ? "flex" : p.work || (p.fav && (p.fav.status !== "done" || p.fav.fresh)) ? "hidden group-hover/row:flex" : "flex invisible group-hover/row:visible")}>
         <button title="更多" onClick={(e) => {
             e.stopPropagation();
             const r = e.currentTarget.getBoundingClientRect();
@@ -167,7 +181,7 @@ function Row(p: {
           <Plus className="size-3.5" />
         </button>
       </span>
-      {menu && <PageMenu id={p.n.id} work={!!p.n.content} at={menu} onClose={() => setMenu(null)} onOpen={p.onOpenPage} onRemoved={() => {}} />}
+      {menu && <PageMenu id={p.n.id} work={!!(p.n.content || p.n.favorite)} at={menu} onClose={() => setMenu(null)} onOpen={p.onOpenPage} onRemoved={() => {}} />}
     </div>
   );
 }

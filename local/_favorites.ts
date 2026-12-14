@@ -67,3 +67,16 @@ export function favoriteOfSession(ctx: Ctx, session: string): Favorite | undefin
 export function favFolderOf(ctx: Ctx, x: Favorite) {
   return ctx.artifacts.folder({ key: x.id, name: x.id, under: "收藏" });
 }
+
+/** Its folder to the Trash, its conversations closed, its entry gone (its page is notes.remove's). Nothing when it's gone already. */
+export async function dropFavorite(ctx: Ctx, id: string) {
+  const x = loadFavorites(ctx).items.find((y) => y.id === id);
+  if (!x) return;
+  const f = favFolderOf(ctx, x);
+  if (f.exists) {
+    const r = await ctx.exec("osascript", ["-e", `tell application "Finder" to delete (POSIX file ${JSON.stringify(f.path)} as alias)`]);
+    if (r.code !== 0) throw new Error(`没能把文件夹移到废纸篓：${r.stderr.trim()}。请在 Finder 里删掉 ${f.path} 再试`);
+  }
+  for (const s of x.sessions ?? []) await ctx.sessions.close(s).catch(() => {});
+  updateFavorites(ctx, (f) => (f.items = f.items.filter((y) => y.id !== x.id)));
+}

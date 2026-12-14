@@ -13,6 +13,8 @@
 //   description: "…"      one line saying what's in it: what search results and the index show
 //   content: "c3"         this page is a content (a piece of work: its status, folder, conversation and publish
 //                         records are in user/data/contents.json, by that number); every content has one page
+//   favorite: "f3"        this page is a favourite (good work kept and taken apart: user/data/favorites.json)
+//   kind: "profile"       this page is 我的定位: what AI writes every piece from (its text, as written)
 //   by: "me"              who wrote it: me / ai
 //   created: 1765700000000
 //   updated: 1765700000000
@@ -23,7 +25,8 @@
 // only, so renaming a page never moves a file and links between pages keep working. Files live in the panel's
 // user/ so the page follows changes live (usePanelChange("user/notes")), an agent's write included.
 
-import { dropContent, loadContents, updateContents } from "./_store";
+import { dropContent, loadContents, loadProfile, PROFILE_FIELDS, updateContents } from "./_store";
+import { dropFavorite, loadFavorites, updateFavorites } from "./_favorites";
 
 const DIR = "user/notes";
 
@@ -37,13 +40,15 @@ export type NoteMeta = {
   tags?: string[];
   description?: string;
   content?: string;
+  favorite?: string;
+  kind?: "profile";
   by?: "me" | "ai";
   created: number;
   updated: number;
 };
 export type Note = NoteMeta & { body: string; etag: string; path: string };
 
-const KEYS = ["title", "icon", "parent", "order", "type", "tags", "description", "content", "by", "created", "updated"] as const;
+const KEYS = ["title", "icon", "parent", "order", "type", "tags", "description", "content", "favorite", "kind", "by", "created", "updated"] as const;
 
 function parse(id: string, text: string): { meta: NoteMeta; body: string } {
   const meta: Record<string, unknown> = { id };
@@ -133,33 +138,75 @@ function sortSiblings(list: NoteMeta[]) {
   return list.sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.created - b.created);
 }
 
-/**
- * The page of content `c`, made when it has none: beside the newest other content's page, or (the first one) under a
- * top-level 「作品」 page, made then too. The person moves them anywhere after (2026-12-14: 新建的作品默认放进顶层「作品」页).
- */
-export function pageForContent(ctx: Ctx, c: { id: string; title: string }): string {
-  const metas = all(ctx).map((n) => n.meta);
-  const found = metas.find((m) => m.content === c.id);
-  if (found) return found.id;
-  const last = metas.filter((m) => m.content).sort((a, b) => b.created - a.created)[0];
-  const parent = last
-    ? last.parent
-    : (metas.find((m) => !m.parent && m.title === "作品")?.id ??
-      save({ title: "作品", icon: "📦", description: "我做的每一篇内容：状态、稿子和图、发布记录都在各自那页" }, ctx).id);
-  return save({ title: c.title, parent, content: c.id }, ctx).id;
+/** A top-level page found by title, made when missing. */
+function home(ctx: Ctx, metas: NoteMeta[], title: string, icon: string, description: string) {
+  return metas.find((m) => !m.parent && m.title === title)?.id ?? save({ title, icon, description }, ctx).id;
 }
 
-/** Every content gets its page (the ones made before contents were pages, or by hand in contents.json). */
-function pagesForContents(ctx: Ctx) {
-  const items = loadContents(ctx).items;
-  if (!items.length) return;
-  const has = new Set(all(ctx).map((n) => n.meta.content).filter(Boolean));
-  for (const c of items.slice().sort((a, b) => a.createdAt - b.createdAt)) if (!has.has(c.id)) pageForContent(ctx, c);
+/**
+ * The page of a content / favourite, made when it has none: beside the newest other one's page, or (the first one) under
+ * its top-level page (「作品」, 「收藏」), made then too. The person moves them anywhere after
+ * (2026-12-14: 新建的作品默认放进顶层「作品」页; 收藏也一样放进「收藏」页).
+ */
+function pageOf(ctx: Ctx, key: "content" | "favorite", x: { id: string; title: string; summary?: string }) {
+  const metas = all(ctx).map((n) => n.meta);
+  const found = metas.find((m) => m[key] === x.id);
+  if (found) return found.id;
+  const last = metas.filter((m) => m[key]).sort((a, b) => b.created - a.created)[0];
+  const parent = last
+    ? last.parent
+    : key === "content"
+      ? home(ctx, metas, "作品", "📦", "我做的每一篇内容：状态、稿子和图、发布记录都在各自那页")
+      : favoritesHome(ctx);
+  return save({ title: x.title, parent, [key]: x.id, ...(x.summary ? { description: x.summary } : {}) }, ctx).id;
+}
+
+/** The top-level 「收藏」 page, made when missing. */
+export const favoritesHome = (ctx: Ctx) =>
+  home(ctx, all(ctx).map((n) => n.meta), "收藏", "🔖", "看到的好作品，AI 拆解它为什么好、哪些手法能借鉴；写东西时 AI 也来这里找参考");
+
+export const pageForContent = (ctx: Ctx, c: { id: string; title: string }) => pageOf(ctx, "content", c);
+export const pageForFavorite = (ctx: Ctx, x: { id: string; title: string; summary?: string }) => pageOf(ctx, "favorite", x);
+
+/** Every content / favourite gets its page (the ones made before they were pages, or by hand in the JSON). */
+function pagesForRecords(ctx: Ctx) {
+  for (const key of ["content", "favorite"] as const) {
+    const items = key === "content" ? loadContents(ctx).items : loadFavorites(ctx).items;
+    if (!items.length) continue;
+    const has = new Set(all(ctx).map((n) => n.meta[key]).filter(Boolean));
+    for (const x of items.slice().sort((a, b) => a.createdAt - b.createdAt)) if (!has.has(x.id)) pageOf(ctx, key, x);
+  }
+}
+
+/**
+ * The 我的定位 page, made the first time from what the old form held (user/data/profile.json), one heading a field.
+ * A plain page since 2026-12-14 (the person: 定位就是一个文档，直接维护成一个文档就行).
+ */
+export function profilePage(ctx: Ctx): string {
+  const found = all(ctx).find((n) => n.meta.kind === "profile");
+  if (found) return found.meta.id;
+  const p = loadProfile(ctx);
+  const filled = PROFILE_FIELDS.filter((f) => p[f.key]?.trim());
+  const body = (filled.length ? filled : PROFILE_FIELDS).map((f) => `## ${f.label}\n\n${p[f.key]?.trim() || ""}\n`).join("\n");
+  return save({ title: "我的定位", icon: "🎯", kind: "profile", description: "你是谁、写给谁、什么语气、不写什么：AI 写每一条内容都照这页", body }, ctx).id;
+}
+
+/** The 我的定位 page's id (made when missing): what /profile opens. */
+export function profile(_: unknown, ctx: Ctx) {
+  return { id: profilePage(ctx) };
+}
+
+/** 我的定位 for an agent's prompt: the page's text; says so when it's empty. */
+export function positioning(ctx: Ctx): string {
+  const n = readNote(ctx, profilePage(ctx));
+  const text = (n?.body ?? "").replace(/^##[^\n]*\n\s*(?=##|$)/gm, "").trim();
+  return text || "（用户还没写「我的定位」那页：照常识做，回复里提醒一句去内容里的「我的定位」写。）";
 }
 
 /** Every page's properties (no text), in tree order: parents before children, siblings by order. */
 export function list(_: unknown, ctx: Ctx): NoteMeta[] {
-  pagesForContents(ctx);
+  pagesForRecords(ctx);
+  profilePage(ctx);
   return tree(ctx);
 }
 
@@ -215,9 +262,8 @@ export function save(input: SaveInput, ctx: Ctx): Note {
     if (input[k] === undefined) continue;
     (meta as Record<string, unknown>)[k] = input[k] === null ? undefined : input[k];
   }
-  // Which content a page is is set once, when the page is made for it
-  if (!old && input.content) meta.content = input.content;
-  else meta.content = old?.content;
+  // Which content / favourite a page is, or that it is 我的定位, is set once, when the page is made
+  for (const k of ["content", "favorite", "kind"] as const) (meta as Record<string, unknown>)[k] = old ? old[k] : input[k] || undefined;
   if (meta.parent === id) meta.parent = undefined;
   if (meta.parent && !readNote(ctx, meta.parent)) throw new Error(`没有上级页面 ${meta.parent}`);
   if (meta.parent && isUnder(ctx, meta.parent, id)) throw new Error("不能把页面放进它自己下面");
@@ -241,6 +287,11 @@ export function save(input: SaveInput, ctx: Ctx): Note {
     updateContents(ctx, (f) => {
       const c = f.items.find((x) => x.id === meta.content);
       if (c) c.title = t.slice(0, 80);
+    });
+  if (meta.favorite && old && t && t !== old.title.trim())
+    updateFavorites(ctx, (f) => {
+      const x = f.items.find((y) => y.id === meta.favorite);
+      if (x) x.title = t.slice(0, 80);
     });
   return mustRead(ctx, id);
 }
@@ -291,12 +342,14 @@ export function move(input: { id: string; parent?: string | null; before?: strin
   return { ok: true };
 }
 
-/** Into the system Trash, with every page under it: { id }. A page that is a content takes the content along (its folder to the Trash too). */
+/** Into the system Trash, with every page under it: { id }. A page that is a content / favourite takes it along (its folder to the Trash too); 我的定位 can't go. */
 export async function remove(input: { id: string }, ctx: Ctx) {
   const metas = tree(ctx);
   const gone = new Set([checkId(input.id)]);
   for (const m of metas) if (m.parent && gone.has(m.parent)) gone.add(m.id);
+  for (const m of metas) if (gone.has(m.id) && m.kind === "profile") throw new Error("「我的定位」那页 AI 写东西都要读，不能删（里面有它也在下面的页面）");
   for (const m of metas) if (gone.has(m.id) && m.content) await dropContent(ctx, m.content);
+  for (const m of metas) if (gone.has(m.id) && m.favorite) await dropFavorite(ctx, m.favorite);
   for (const id of gone) if (ctx.fs.stat(pathOf(id))) ctx.fs.trash(pathOf(id));
   return { removed: [...gone] };
 }

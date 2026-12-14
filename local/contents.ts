@@ -2,7 +2,7 @@
 // like a task, and a folder by that number (~/Gerdr/<project>/内容/c3/) made when the content is: its brief is 稿子.md,
 // everything made for it goes in there, and its worker runs in it.
 
-import { pageForContent, remove as removePage, save as savePage } from "./notes";
+import { pageForContent, positioning, remove as removePage, save as savePage } from "./notes";
 import {
   contentsRoot,
   dropContent,
@@ -10,9 +10,7 @@ import {
   folderOf,
   loadContents,
   loadPresets,
-  loadProfile,
   newId,
-  profileText,
   savePresets,
   STATUSES,
   updateContents,
@@ -173,7 +171,7 @@ function firstMessage(ctx: Ctx, c: Content, dir: string, note: string, source?: 
     ...(source ? [`它是照「${source.title}」（id ${source.id}）另写的：先看那条的文件夹 ${folderOf(ctx, source).path}，原内容不动。`] : []),
     "",
     "我的定位：",
-    profileText(loadProfile(ctx)),
+    positioning(ctx),
   ].join("\n");
 }
 

@@ -67,7 +67,7 @@ export function PageMenu({
         async () => {
           if (!(await confirmDialog({
               title: "删掉这页？",
-              body: work ? "这是一篇作品：它的文件夹（稿子、图、视频）和下面的页面也一起删，都会进系统废纸篓。" : "它下面的页面也一起删，都会进系统废纸篓。",
+              body: work ? "这页带着一个文件夹（稿子、图、视频、拆解）：文件夹和下面的页面也一起删，都会进系统废纸篓。" : "它下面的页面也一起删，都会进系统废纸篓。",
               danger: true,
             }))) return;
           await run("notes.remove", { id });

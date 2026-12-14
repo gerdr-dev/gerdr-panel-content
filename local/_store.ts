@@ -25,7 +25,7 @@ export type Content = {
   updatedAt: number;
 };
 
-/** "我的定位": what every piece is written from. All free text in the user's words. */
+/** The old 我的定位 form (user/data/profile.json): read once, to make the 我的定位 page (notes.profilePage). */
 export type Profile = {
   name?: string;
   positioning?: string;
@@ -112,7 +112,6 @@ export async function dropContent(ctx: Ctx, id: string) {
 }
 
 export const loadProfile = (ctx: Ctx) => readJSON<Profile>(ctx, FILES.profile, {});
-export const saveProfile = (ctx: Ctx, p: Profile) => writeJSON(ctx, FILES.profile, p);
 
 export const loadPresets = (ctx: Ctx) => readJSON<Preset[]>(ctx, FILES.presets, DEFAULT_PRESETS);
 export const savePresets = (ctx: Ctx, p: Preset[]) => writeJSON(ctx, FILES.presets, p);
@@ -161,9 +160,3 @@ export const PROFILE_FIELDS: { key: keyof Profile; label: string; hint: string; 
   { key: "keywords", label: "常写的话题", hint: "关键词，逗号分隔" },
   { key: "avoid", label: "不写什么", hint: "不碰的话题、不能说的话", long: true },
 ];
-
-/** The positioning as Markdown, for an agent's prompt; says so when it isn't filled in. */
-export function profileText(p: Profile): string {
-  const lines = PROFILE_FIELDS.filter((f) => p[f.key]?.trim()).map((f) => `- ${f.label}：${p[f.key]!.trim()}`);
-  return lines.length ? lines.join("\n") : "（用户还没填「我的定位」：照常识做，回复里提醒一句去「我的定位」填。）";
-}

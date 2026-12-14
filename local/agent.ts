@@ -1,10 +1,10 @@
 // What the agents working on contents get as tools (MCP "work"), and what each is told about itself.
 
-import { contentOfSession, contentsRoot, find, folderOf, libraryDir, loadContents, loadProfile, profileText, STATUSES } from "./_store";
+import { contentOfSession, contentsRoot, find, folderOf, loadContents, STATUSES } from "./_store";
 import { addPost, createBare, edit } from "./contents";
 import { FAV_STATUSES, favFolderOf, favoriteOfSession, findFav, loadFavorites } from "./_favorites";
 import { add as favAdd, edit as favEdit } from "./favorites";
-import { get as noteGet, list as noteList, save as noteSave, search as noteSearch } from "./notes";
+import { get as noteGet, list as noteList, positioning, save as noteSave, search as noteSearch } from "./notes";
 
 export const tools = {
   note_search: {
@@ -39,7 +39,7 @@ export const tools = {
   },
   content_info: {
     description:
-      "The content you work on (or the one with `id`): its name, status, folder, publish records, and the creator's positioning (我的定位) to write from. Call it before writing anything.",
+      "The content you work on (or the one with `id`): its name, status, folder, publish records, and the creator's positioning (the 我的定位 page in 内容, as written) to write from. Call it before writing anything.",
     input: { type: "object", properties: { id: { type: "string", description: "a content id (c12); leave out for your own" } } },
   },
   content_list: {
@@ -79,7 +79,7 @@ export const tools = {
   },
   favorite_add: {
     description:
-      "File what the user sent into their favourites (收藏夹) before taking it apart: text is their words with the link as they wrote it; files are the paths of pictures or files that came with it. Returns its id and folder: work in that folder (拆解.md, downloads, key frames) and write back with favorite_update. One call per work they send.",
+      "File what the user sent into their favourites (收藏, each a page under the 收藏 page in 内容) before taking it apart: text is their words with the link as they wrote it; files are the paths of pictures or files that came with it. Returns its id and folder: work in that folder (拆解.md, downloads, key frames) and write back with favorite_update. One call per work they send.",
     input: {
       type: "object",
       properties: {
@@ -104,7 +104,7 @@ export const tools = {
   },
   favorite_list: {
     description:
-      "The user's favourites (收藏夹): good work they kept, each taken apart in 拆解.md in its folder (why it's good, what can be borrowed). Look here for references before writing a content: find the related ones by title / summary / tags and read their 拆解.md.",
+      "The user's favourites (收藏): good work they kept, each taken apart in 拆解.md in its folder (why it's good, what can be borrowed). Look here for references before writing a content: find the related ones by title / summary / tags and read their 拆解.md.",
     input: { type: "object", properties: {} },
   },
 };
@@ -118,7 +118,7 @@ function mine(ctx: Ctx, id?: string) {
 
 export function content_info(input: { id?: string }, ctx: Ctx) {
   const c = mine(ctx, input.id);
-  return { ...c, folder: folderOf(ctx, c).path, library: libraryDir(ctx).path, positioning: profileText(loadProfile(ctx)) };
+  return { ...c, folder: folderOf(ctx, c).path, positioning: positioning(ctx) };
 }
 
 export function content_list(_: unknown, ctx: Ctx) {
@@ -148,12 +148,12 @@ function myFavorite(ctx: Ctx, id?: string) {
 
 export async function favorite_add(input: { text?: string; files?: { path: string; name?: string }[] }, ctx: Ctx) {
   const x = await favAdd(input, ctx);
-  return { ...x, gerdrCard: { title: `收进了收藏夹：${x.title}`, body: `编号 ${x.id}，文件夹 ${x.folder}`, tone: "ok" } };
+  return { ...x, gerdrCard: { title: `收进了收藏：${x.title}`, body: `编号 ${x.id}，文件夹 ${x.folder}`, tone: "ok" } };
 }
 
 export function favorite_update(input: { id?: string; title?: string; summary?: string; tags?: string[]; status?: any }, ctx: Ctx) {
   const x = favEdit({ ...input, id: myFavorite(ctx, input.id).id }, ctx);
-  return { ...x, gerdrCard: { title: `收藏夹：${x.title}`, body: x.summary ?? "", tone: "ok" } };
+  return { ...x, gerdrCard: { title: `收藏：${x.title}`, body: x.summary ?? "", tone: "ok" } };
 }
 
 export function favorite_list(_: unknown, ctx: Ctx) {

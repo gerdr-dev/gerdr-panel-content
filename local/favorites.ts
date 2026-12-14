@@ -1,8 +1,9 @@
 // Each favourite has its own folder and an ordinary panel conversation
 // that writes 拆解.md there (skills/collect-analysis).
 
-import { loadProfile, profileText, writeOutside } from "./_store";
-import { FAV_STATUSES, favFolderOf, findFav, loadFavorites, updateFavorites, type FavFrom, type Favorite, type FavStatus } from "./_favorites";
+import { writeOutside } from "./_store";
+import { favoritesHome as homePage, get as noteGet, pageForFavorite, positioning, remove as removePage, save as savePage } from "./notes";
+import { dropFavorite, FAV_STATUSES, favFolderOf, findFav, loadFavorites, updateFavorites, type FavFrom, type Favorite, type FavStatus } from "./_favorites";
 
 const now = () => Date.now();
 
@@ -16,7 +17,7 @@ function collectAgent(ctx: Ctx): string {
   }
 }
 
-const withFolder = (ctx: Ctx, x: Favorite) => ({ ...x, folder: favFolderOf(ctx, x).path });
+const withFolder = (ctx: Ctx, x: Favorite) => ({ ...x, folder: favFolderOf(ctx, x).path, page: pageForFavorite(ctx, x) });
 
 /** The first http(s) link in a text, trailing punctuation off. */
 function firstURL(text: string): string | undefined {
@@ -85,13 +86,14 @@ async function fileFavorite(ctx: Ctx, input: { text?: string; files?: { path: st
     ].join("\n"),
   );
   favFolderOf(ctx, x); // gives the folder its identity now that it exists
-  return { x, dir, url };
+  const page = pageForFavorite(ctx, x);
+  return { x, dir, url, page };
 }
 
 /** Save a submission from the favourites page and start its analysis. */
 export async function analyze(input: { text?: string; files?: { path: string; name?: string }[]; from?: FavFrom; agent?: string }, ctx: Ctx) {
   const files = (input?.files ?? []).filter((f) => f?.path);
-  const { x, dir, url } = await fileFavorite(ctx, input);
+  const { x, dir, url, page } = await fileFavorite(ctx, input);
   const prompt = [
     "收藏并拆解这份作品，照 collect-analysis 这个 skill 做。",
     "",
@@ -103,7 +105,7 @@ export async function analyze(input: { text?: string; files?: { path: string; na
     "做完用 favorite_update 写回：title（作品本来的名字或一句话说它是什么）、summary（一两句：它是什么、为什么好）、tags（3–5 个），status 设成 done。拿不到内容做不下去，就把 status 设成 failed，summary 写清卡在哪。",
     "",
     "我的定位（拆解里「对我有什么用」照它写）：",
-    profileText(loadProfile(ctx)),
+    positioning(ctx),
   ].join("\n");
   const agent = input?.agent || collectAgent(ctx);
   const s = await ctx.sessions.start({
@@ -121,7 +123,7 @@ export async function analyze(input: { text?: string; files?: { path: string; na
     y.sessions = [s.id];
     y.updatedAt = now();
   });
-  return { summary: `收进了收藏夹 ${x.id}「${x.title}」，开了一段拆解对话`, id: x.id, folder: dir, session: s.id };
+  return { summary: `收进了收藏 ${x.id}「${x.title}」，开了一段拆解对话`, id: x.id, page, folder: dir, session: s.id };
 }
 
 /** A favourite filed from a conversation (the favorite_add tool): linked to that conversation. → { id, folder, title } */
@@ -135,6 +137,13 @@ export async function add(input: { text?: string; files?: { path: string; name?:
       y.sessions = [session];
     });
   return { id: x.id, folder: dir, title: x.title };
+}
+
+/** The page the favourites are under (「收藏」, made when missing): what /favorites opens. */
+export function home(_: unknown, ctx: Ctx) {
+  const first = loadFavorites(ctx).items[0];
+  const parent = first ? noteGet({ id: pageForFavorite(ctx, first) }, ctx).parent : undefined;
+  return { id: parent ?? homePage(ctx) };
 }
 
 /** Every favourite, newest first, with its folder. */
@@ -153,7 +162,7 @@ export function get(input: { id: string }, ctx: Ctx) {
 /** Changes one: { id, title?, summary?, tags?, status? } */
 export function edit(input: { id: string; title?: string; summary?: string; tags?: string[]; status?: FavStatus }, ctx: Ctx) {
   if (input.status && !FAV_STATUSES.includes(input.status)) throw new Error(`状态只能是 ${FAV_STATUSES.join(" / ")}`);
-  return updateFavorites(ctx, (f) => {
+  const x = updateFavorites(ctx, (f) => {
     const x = findFav(f, input.id);
     if (input.title?.trim()) x.title = input.title.trim().slice(0, 80);
     if (input.summary !== undefined) x.summary = input.summary.trim() || undefined;
@@ -166,6 +175,10 @@ export function edit(input: { id: string; title?: string; summary?: string; tags
     x.updatedAt = now();
     return x;
   });
+  // Its page says the same: title, and the summary as the page's one-line description
+  if (input.title?.trim() || input.summary !== undefined || input.tags)
+    savePage({ id: pageForFavorite(ctx, x), title: x.title, description: x.summary ?? null, ...(x.tags ? { tags: x.tags } : {}) } as any, ctx);
+  return x;
 }
 
 /** Opened by the user: what its conversation did since is seen. { id } */
@@ -174,16 +187,11 @@ export function seen(input: { id: string }, ctx: Ctx) {
   updateFavorites(ctx, (f) => (findFav(f, input.id).fresh = undefined));
 }
 
-/** Removes one; its folder goes to the Trash. { id } */
+/** Removes one: its page (and the pages under it) and its folder go to the Trash. { id } */
 export async function remove(input: { id: string }, ctx: Ctx) {
   const x = findFav(loadFavorites(ctx), input.id);
-  const f = favFolderOf(ctx, x);
-  if (f.exists) {
-    const r = await ctx.exec("osascript", ["-e", `tell application "Finder" to delete (POSIX file ${JSON.stringify(f.path)} as alias)`]);
-    if (r.code !== 0) throw new Error(`没能把文件夹移到废纸篓：${r.stderr.trim()}。请在 Finder 里删掉 ${f.path} 再试`);
-  }
-  for (const s of x.sessions ?? []) await ctx.sessions.close(s).catch(() => {});
-  updateFavorites(ctx, (f) => (f.items = f.items.filter((y) => y.id !== x.id)));
+  await removePage({ id: pageForFavorite(ctx, x) }, ctx);
+  await dropFavorite(ctx, x.id);
 }
 
 /** Opens its folder in Finder. { id } */
