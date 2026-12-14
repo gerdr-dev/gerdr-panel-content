@@ -1,10 +1,11 @@
-// A page's menu (its ⋯ in the tree and on the page): a page under it, a copy, delete.
+// A page's menu (its ⋯ in the tree and on the page): a page under it, its link, a copy, delete.
 
 import { useEffect, useRef } from "react";
-import { Copy, Plus, Trash2 } from "lucide-react";
+import { Copy, Link2, Plus, Trash2 } from "lucide-react";
+import { toast } from "@gerdr/core";
 import clsx from "clsx";
 import { run } from "../../lib/gerdr";
-import type { Note } from "../../lib/notes";
+import { copyNoteLink, type Note } from "../../lib/notes";
 import { confirmDialog } from "../ask";
 
 export function PageMenu({ id, onClose, onOpen, onRemoved, className }: { id: string; onClose: () => void; onOpen: (id: string) => void; onRemoved: () => void; className?: string }) {
@@ -29,6 +30,12 @@ export function PageMenu({ id, onClose, onOpen, onRemoved, className }: { id: st
   return (
     <div ref={ref} className={clsx("absolute right-0 z-50 mt-1 w-44 rounded-lg border bg-popover p-1 shadow-lg", className)}>
       {item("新建子页面", <Plus className="size-3.5" />, async () => onOpen((await run<Note>("notes.save", { title: "", parent: id })).id))}
+      {item("复制链接", <Link2 className="size-3.5" />, () =>
+        copyNoteLink(id, (nid) => run<Note>("notes.get", { id: nid })).then(
+          () => toast.success("已复制：粘到另一篇笔记里是链接，粘到对话里是文件路径"),
+          (e) => toast.error(`没复制上：${e.message}`),
+        ),
+      )}
       {item("复制一份", <Copy className="size-3.5" />, async () => onOpen((await run<Note>("notes.duplicate", { id })).id))}
       {item(
         "删除",

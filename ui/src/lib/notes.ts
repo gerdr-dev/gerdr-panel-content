@@ -98,3 +98,29 @@ export function ancestors(byId: Map<string, NoteMeta>, id: string): NoteMeta[] {
   }
   return out;
 }
+
+// ---- copying a page's link ----
+
+const escapeHtml = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+
+/**
+ * Puts page `id` on the clipboard twice over: as a link (text/html, [title](n7.md)), which another note's editor pastes
+ * as a link to it, and as its file's path (text/plain), which a chat, a terminal or an agent can open. The data is
+ * fetched inside the clipboard write, so the click's permission to write isn't lost waiting for it.
+ */
+export async function copyNoteLink(id: string, load: (id: string) => Promise<{ title: string; path: string }>) {
+  const got = load(id);
+  const html = got.then(({ title }) => new Blob([`<a href="${id}.md">${escapeHtml(untitled({ title }))}</a>`], { type: "text/html" }));
+  const text = got.then(({ path }) => new Blob([path], { type: "text/plain" }));
+  try {
+    await navigator.clipboard.write([new ClipboardItem({ "text/html": html, "text/plain": text })]);
+  } catch {
+    await navigator.clipboard.writeText((await got).path);
+  }
+}
+
+/** A page's file path pasted as text (…/user/notes/n7.md, or n7.md): its id. */
+export function noteOfPath(text: string) {
+  const m = /^\s*(?:.*[\\/]user[\\/]notes[\\/])?([a-z0-9-]+)\.md\s*$/i.exec(text);
+  return m ? m[1] : null;
+}

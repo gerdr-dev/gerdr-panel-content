@@ -46,7 +46,7 @@ import {
 } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import clsx from "clsx";
-import { noteOfHref, untitled, type NoteMeta } from "../../lib/notes";
+import { noteOfHref, noteOfPath, untitled, type NoteMeta } from "../../lib/notes";
 import { promptDialog } from "../ask";
 
 // ---- Markdown written as people write it (from core MdEditor.tsx: keep the two in step) ----
@@ -327,6 +327,20 @@ export default function NoteEditor({
     shouldRerenderOnTransaction: true,
     onUpdate: ({ editor }) => change.current(editor.getMarkdown()),
     editorProps: {
+      // A page's file path pasted as plain text (copied from a chat, Finder, a terminal) becomes a link to that page;
+      // 复制链接 also puts the link itself (text/html), which the editor pastes as it is
+      handlePaste: (view, event) => {
+        const data = event.clipboardData;
+        if (!data || data.getData("text/html")) return false;
+        const id = noteOfPath(data.getData("text/plain"));
+        const n = id ? pageList.current.find((p) => p.id === id) : undefined;
+        if (!n) return false;
+        const ed = editorRef.current;
+        if (!ed) return false;
+        ed.chain().focus().insertContent([{ type: "text", text: untitled(n), marks: [{ type: "link", attrs: { href: `${n.id}.md` } }] }, { type: "text", text: " " }]).run();
+        void view;
+        return true;
+      },
       handleClick: (_view, _pos, event) => {
         const a = (event.target as HTMLElement | null)?.closest?.("a");
         const href = a?.getAttribute("href");
@@ -345,6 +359,8 @@ export default function NoteEditor({
     },
   });
 
+  const editorRef = useRef<Editor | null>(null);
+  editorRef.current = editor;
   useEffect(() => {
     if (!editor) return;
     change.current(editor.getMarkdown());
