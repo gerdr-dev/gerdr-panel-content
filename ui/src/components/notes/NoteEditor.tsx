@@ -13,6 +13,7 @@
  */
 import { EditorContent, Extension, mergeAttributes, useEditor, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
+import Link from "@tiptap/extension-link";
 import { Markdown } from "@tiptap/markdown";
 import Image from "@tiptap/extension-image";
 import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
@@ -300,7 +301,9 @@ export default function NoteEditor({
       },
     });
     return [
-      StarterKit.configure({ link: { openOnClick: false, autolink: true } }),
+      StarterKit.configure({ link: false }),
+      // Not inclusive: typing right after a link (a page's title) writes plain text, not more of the link
+      Link.extend({ inclusive: () => false }).configure({ openOnClick: false, autolink: true }),
       Markdown.configure({ markedOptions: { gfm: true } }),
       mdTweaks,
       Image.extend({

@@ -233,6 +233,8 @@ export function save(input: SaveInput, ctx: Ctx): Note {
   meta.updated = now;
   const body = input.body ?? old?.body ?? "";
   ctx.fs.write(pathOf(id), serialize(meta, body), input.etag ? { etag: input.etag } : undefined);
+  // A link to a page shows the page's title, as in Notion: renamed here, every link to it in other pages says the new name
+  if (old && meta.title !== old.title) retitleLinks(ctx, id, meta.title);
   // A content's name is its page's title: renamed here, renamed in its record (what its conversation is told)
   const t = meta.title.trim();
   if (meta.content && old && t && t !== old.title.trim())
@@ -241,6 +243,17 @@ export function save(input: SaveInput, ctx: Ctx): Note {
       if (c) c.title = t.slice(0, 80);
     });
   return mustRead(ctx, id);
+}
+
+/** Every `[…](id.md)` in the other pages gets the page's title as its text (no title: 未命名, as the tree shows). */
+function retitleLinks(ctx: Ctx, id: string, title: string) {
+  const text = (title.trim() || "未命名").replace(/([\\\[\]])/g, "\\$1");
+  const re = new RegExp(`(^|[^!])\\[((?:\\\\.|[^\\]\\\\])*)\\]\\((?:\\./)?${id}\\.md\\)`, "g");
+  for (const { meta, body } of all(ctx)) {
+    if (meta.id === id || !body.includes(`${id}.md)`)) continue;
+    const next = body.replace(re, (_m, pre) => `${pre}[${text}](${id}.md)`);
+    if (next !== body) ctx.fs.write(pathOf(meta.id), serialize({ ...meta }, next));
+  }
 }
 
 function isUnder(ctx: Ctx, id: string, ancestor: string) {
