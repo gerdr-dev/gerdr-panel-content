@@ -315,7 +315,7 @@ export default function NoteEditor({
   self?: string;
   /** The Markdown when mounted (remount with a key to load another version). */
   value: string;
-  /** The Markdown after every edit, and once right after mounting (the normalized form: take it as "unchanged"). */
+  /** The Markdown after an edit. Loading a document must not enqueue a save. */
   onChange: (md: string) => void;
   /** Every page, for [[ links. */
   pages: NoteMeta[];
@@ -648,7 +648,6 @@ export default function NoteEditor({
   editorRef.current = editor;
   useEffect(() => {
     if (!editor) return;
-    change.current(toMarkdown(editor));
     onReady?.({ editor, focusStart: () => editor.chain().focus("start").run() });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editor]);

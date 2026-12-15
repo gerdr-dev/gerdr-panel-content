@@ -1,6 +1,6 @@
 // Types and small hooks over the panel's local functions (local/contents.ts …). Pages only draw.
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { usePanelChange } from "@gerdr/core";
 import { run } from "./gerdr";
 
@@ -31,7 +31,7 @@ export type Preset = { id: string; label: string; note: string; mode: "here" | "
 const cache = new Map<string, unknown>();
 
 /** Calls a function and keeps its result, again whenever the panel's data changes (a button, an agent's tool call). */
-export function useRun<T>(fn: string, input?: unknown, watch = "user/data") {
+export function useRun<T>(fn: string, input?: unknown, watch = "user/data", paused = false) {
   const key = JSON.stringify(input ?? null);
   const ck = `${fn}\n${key}`;
   const [got, setGot] = useState<{ ck: string; data?: T }>(() => ({ ck, data: cache.get(ck) as T | undefined }));
@@ -39,16 +39,30 @@ export function useRun<T>(fn: string, input?: unknown, watch = "user/data") {
   const setData = (d: T) => (cache.set(ck, d), setGot({ ck, data: d }));
   const [error, setError] = useState<string>();
   const v = usePanelChange(watch);
+  // Ignore reads superseded by a refresh or a pause, including their errors. Resuming reads once from disk.
+  const request = useRef(0);
   const load = useCallback(
-    () =>
-      run<T>(fn, input).then(
-        (d) => (setData(d), setError(undefined)),
-        (e) => setError(e.message),
-      ),
+    () => {
+      const seq = ++request.current;
+      return run<T>(fn, input).then(
+        (d) => {
+          if (seq !== request.current) return;
+          setData(d);
+          setError(undefined);
+        },
+        (e) => {
+          if (seq === request.current) setError(e.message);
+        },
+      );
+    },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [fn, key],
   );
-  useEffect(() => void load(), [load, v]);
+  useEffect(() => {
+    if (paused) return;
+    void load();
+    return () => { request.current++; };
+  }, [load, v, paused]);
   return { data, error, reload: load };
 }
 

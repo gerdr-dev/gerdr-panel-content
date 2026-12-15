@@ -26,43 +26,38 @@ type Patch = Partial<Pick<NoteMeta, "title" | "icon" | "type" | "tags" | "descri
 
 export default function NotePage() {
   const { id = "" } = useParams();
+  // Each page owns its save queue, including the final flush when switching pages.
+  return <NoteBody key={id} id={id} />;
+}
+
+function NoteBody({ id }: { id: string }) {
   const notes = useNotes();
-  const { data: note, error } = useRun<Note>("notes.get", { id }, NOTES_DIR);
+  const [state, setState] = useState<"saved" | "saving" | "dirty">("saved");
+  // The file notification can beat the save reply, especially on mobile. Reading our own write before
+  // known is updated used to remount TipTap under the keyboard. Resume only once the whole queue drains.
+  const { data: note, error } = useRun<Note>("notes.get", { id }, NOTES_DIR, state !== "saved");
   const open = useOpenPanelPage();
   const work = useWork(note?.id === id ? note.content : undefined);
   const fav = useFav(note?.id === id ? note.favorite : undefined);
 
   // What this page last loaded or saved: a load that differs from it came from elsewhere
   const known = useRef<{ body: string; etag: string } | null>(null);
-  // Which page's text the editor was given: drawn only when it is this page's, so switching pages never mounts an editor
-  // with the last page's text under the new page's title (it got saved into the new page once, 2026-12-14)
-  const [shown, setShown] = useState<{ id: string; body: string; v: number } | null>(null);
+  const [shown, setShown] = useState<Pick<Note, "body" | "etag"> | null>(null);
   const pending = useRef<Patch>({});
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const saving = useRef<Promise<void>>(Promise.resolve());
-  const [state, setState] = useState<"saved" | "saving" | "dirty">("saved");
   const [meta, setMeta] = useState<Patch>({});
 
   useEffect(() => markOpened(id), [id]);
 
   useLayoutEffect(() => {
-    known.current = null;
-    setShown(null);
+    if (!note || Object.keys(pending.current).length) return;
+    if (!known.current || (note.etag !== known.current.etag && note.body !== known.current.body)) {
+      setShown({ body: note.body, etag: note.etag });
+    }
+    known.current = { body: note.body, etag: note.etag };
     setMeta({});
-    pending.current = {};
-  }, [id]);
-
-  useLayoutEffect(() => {
-    if (!note || note.id !== id) return;
-    const dirty = Object.keys(pending.current).length > 0;
-    if (!known.current || (!dirty && note.etag !== known.current.etag && note.body !== known.current.body)) {
-      setShown((s) => ({ id, body: note.body, v: (s?.v ?? 0) + 1 }));
-    }
-    if (!dirty) {
-      known.current = { body: note.body, etag: note.etag };
-      setMeta({});
-    }
-  }, [note, id]);
+  }, [note]);
 
   const flush = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
@@ -71,23 +66,27 @@ export default function NotePage() {
     if (!Object.keys(patch).length) return saving.current;
     pending.current = {};
     setState("saving");
-    saving.current = saving.current.then(async () => {
+    const queued = saving.current.then(async () => {
+      let n: Note;
       try {
-        const n = await run<Note>("notes.save", { id, ...patch, etag: known.current?.etag || undefined });
-        known.current = { body: n.body, etag: n.etag };
-        setState(Object.keys(pending.current).length ? "dirty" : "saved");
+        n = await run<Note>("notes.save", { id, ...patch, etag: known.current?.etag || undefined });
       } catch (e) {
-        // Changed elsewhere meanwhile: keep what is typed here (it's the newer intent), on top of the file as it is now
+        // Changed elsewhere meanwhile: keep what is typed here on top of the file as it is now.
         try {
-          const n = await run<Note>("notes.save", { id, ...patch });
-          known.current = { body: n.body, etag: n.etag };
-          setState("saved");
+          n = await run<Note>("notes.save", { id, ...patch });
         } catch {
-          setState("dirty");
+          if (saving.current === queued) {
+            pending.current = { ...patch, ...pending.current };
+            setState("dirty");
+          }
           toast.error(`没存上：${(e as Error).message}`);
+          return;
         }
       }
+      known.current = { body: n.body, etag: n.etag };
+      if (saving.current === queued && !Object.keys(pending.current).length) setState("saved");
     });
+    saving.current = queued;
     return saving.current;
   }, [id]);
 
@@ -105,18 +104,6 @@ export default function NotePage() {
 
   // Leaving the page (another note, closing it) saves what's waiting
   useEffect(() => () => void flush(), [flush]);
-
-  const onBody = useCallback(
-    (md: string) => {
-      if (!known.current) return;
-      // The editor reports its normalized form right after loading: that isn't an edit
-      if (md === known.current.body || md.trim() === known.current.body.trim()) {
-        if (!pending.current.body) return;
-      }
-      change({ body: md });
-    },
-    [change],
-  );
 
   const editorApi = useRef<NoteEditorApi | null>(null);
   const subpage = useCallback(async () => {
@@ -140,9 +127,9 @@ export default function NotePage() {
     return out;
   }, [cur?.parent, notes.byId]);
 
-  if (error) return <div className="p-8 text-[13px] text-bad">{error.includes("没有这篇") ? "这页不在了（可能被删了）。" : error}</div>;
+  if (error && (!note || error.includes("没有这篇"))) return <div className="p-8 text-[13px] text-bad">{error.includes("没有这篇") ? "这页不在了（可能被删了）。" : error}</div>;
   // Nothing while the first load is on its way (a few ms: a text there only blinked); a page seen before draws at once
-  if (!note || !cur || !shown || shown.id !== id) return null;
+  if (!note || !cur || !shown) return null;
 
   return (
     // ⌘S is ours here (Gerdr's is "stash the composer's message", data-own-keys leaves it to us): save now
@@ -164,11 +151,11 @@ export default function NotePage() {
           {fav && <FavBar x={fav} />}
           {kids.some((k) => k.favorite) && <FavAdd />}
           <NoteEditor
-            key={`${id}:${shown.v}`}
+            key={shown.etag}
             path={note.path}
             value={shown.body}
             self={id}
-            onChange={onBody}
+            onChange={(body) => change({ body })}
             pages={notes.list.filter((n) => n.id !== id)}
             onOpenNote={(nid) => void flush().then(() => open(notePath(nid)))}
             onSubpage={subpage}
