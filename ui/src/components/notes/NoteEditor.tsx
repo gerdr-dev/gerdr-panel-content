@@ -624,10 +624,19 @@ export default function NoteEditor({
             // posAtDOM on a leaf node view may land just before or just inside it; take the one whose DOM is this image
             const at = view.posAtDOM(target, 0);
             const pos = [at, at - 1].find((p) => p >= 0 && view.nodeDOM(p) === target);
+            if (pos === undefined) return false;
             const sel = view.state.selection;
-            if (pos !== undefined && !(sel instanceof NodeSelection && sel.from === pos)) {
-              view.focus();
-              view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)));
+            view.focus();
+            if (!(sel instanceof NodeSelection && sel.from === pos)) view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)));
+            // The menu reads the DOM selection, and ProseMirror's state can already be this image while the DOM's isn't:
+            // a note that starts with an image opens with it node-selected and the caret elsewhere. Put the DOM's on it
+            // too (the same range ProseMirror writes for a node selection).
+            const dom = view.dom.ownerDocument.getSelection();
+            if (dom?.isCollapsed) {
+              const range = view.dom.ownerDocument.createRange();
+              range.selectNode(target);
+              dom.removeAllRanges();
+              dom.addRange(range);
             }
             return false;
           }
