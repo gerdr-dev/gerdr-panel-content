@@ -14,6 +14,7 @@ import { markOpened, NOTES_DIR, notePath, untitled, useNotes, type Note, type No
 import { useOpenPanelPage } from "../../lib/place";
 import { usePageTitle } from "../../lib/code";
 import NoteEditor, { type NoteEditorApi } from "../../components/notes/NoteEditor";
+import { useTreeDrag } from "../../components/notes/treeDrag";
 import { PageMenu } from "../../components/notes/PageMenu";
 import { Popover, PopoverContent, PopoverTrigger } from "@gerdr/chat/ui/popover";
 import { Combo } from "../../components/notes/Combo";
@@ -173,7 +174,7 @@ export default function NotePage() {
             onSubpage={subpage}
             onReady={(api) => (editorApi.current = api)}
           />
-          <Children kids={kids} onOpen={(nid) => open(notePath(nid))} onAdd={async () => open(notePath((await subpage()).id))} />
+          <Children kids={kids} tree={notes} onOpen={(nid) => open(notePath(nid))} onAdd={async () => open(notePath((await subpage()).id))} />
           {work && <WorkFiles c={work} />}
           {fav && <FavFiles x={fav} />}
         </div>
@@ -370,7 +371,8 @@ function Props({ cur, onChange }: { cur: NoteMeta; onChange: (p: Patch, now?: bo
   );
 }
 
-function Children({ kids, onOpen, onAdd }: { kids: NoteMeta[]; onOpen: (id: string) => void; onAdd: () => void }) {
+function Children({ kids, tree, onOpen, onAdd }: { kids: NoteMeta[]; tree: ReturnType<typeof useNotes>; onOpen: (id: string) => void; onAdd: () => void }) {
+  const { rowProps, look } = useTreeDrag(tree.kids, tree.byId);
   // Right click on a row: the page's menu at the pointer (the person, 2026-12-14: 这里加上右键菜单)
   const [menu, setMenu] = useState<{ n: NoteMeta; left: number; top: number } | null>(null);
   return (
@@ -385,13 +387,21 @@ function Children({ kids, onOpen, onAdd }: { kids: NoteMeta[]; onOpen: (id: stri
       {kids.map((k) => (
         <button
           key={k.id}
+          {...rowProps(k)}
           onClick={() => onOpen(k.id)}
           onContextMenu={(e) => {
             e.preventDefault();
             setMenu({ n: k, left: Math.min(e.clientX, window.innerWidth - 184), top: e.clientY });
           }}
-          className={clsx("flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[14px] hover:bg-accent", menu?.n.id === k.id && "bg-accent")}
+          className={clsx(
+            "relative flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[14px]",
+            look(k.id).dragging && "opacity-40",
+            look(k.id).drop === "inside" ? "bg-brand/15 ring-1 ring-brand/50" : "hover:bg-accent",
+            menu?.n.id === k.id && "bg-accent",
+          )}
         >
+          {look(k.id).drop === "before" && <span className="absolute -top-px right-1 left-2 h-0.5 rounded-full bg-brand" />}
+          {look(k.id).drop === "after" && <span className="absolute right-1 -bottom-px left-2 h-0.5 rounded-full bg-brand" />}
           {k.icon ? <span className="w-5 text-center">{k.icon}</span> : <FileText className="size-4 text-muted-foreground" />}
           <span className="truncate underline decoration-border underline-offset-4">{untitled(k)}</span>
           {k.description && <span className="min-w-0 flex-1 truncate text-[12px] text-muted-foreground">{k.description}</span>}

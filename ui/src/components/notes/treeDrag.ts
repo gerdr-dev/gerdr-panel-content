@@ -1,5 +1,5 @@
-// Dragging pages in a tree (the sidebar's, the overview's 目录): onto the top or bottom edge of a row puts the page
-// before / after it, onto its middle puts it inside. One rule for both trees.
+// Dragging pages in the sidebar, 目录 and 子页面: onto the top or bottom edge of a row puts the page
+// before / after it, onto its middle puts it inside. One rule for all three lists.
 
 import { useState } from "react";
 import { run } from "../../lib/gerdr";

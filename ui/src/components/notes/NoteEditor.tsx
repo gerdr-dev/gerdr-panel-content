@@ -282,7 +282,13 @@ async function pasteImages(editor: Editor, dir: string, files: File[]) {
     const images = await Promise.all(files.map((file) => saveImage(dir, file)));
     if (editor.isDestroyed) return;
     const sel = editor.state.selection;
-    editor.commands.insertContentAt({ from, to }, images, { updateSelection: sel.from === from && sel.to === to });
+    const here = sel.from === from && sel.to === to;
+    editor.commands.insertContentAt({ from, to }, images, { updateSelection: here });
+    // At the end TipTap selects the last image. Typing would replace it instead of using the trailing paragraph.
+    const after = editor.state.selection;
+    if (here && after instanceof NodeSelection && after.node.type.name === "image" && after.$to.nodeAfter?.isTextblock) {
+      editor.commands.setTextSelection(after.to + 1);
+    }
   } catch (err) {
     toast.error(`图片没粘贴上：${(err as Error).message}`);
   } finally {
