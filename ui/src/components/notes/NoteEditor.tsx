@@ -48,6 +48,7 @@ import {
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import clsx from "clsx";
 import { toast } from "@gerdr/core";
+import { openLightbox } from "@gerdr/chat";
 import { noteOfHref, noteOfPath, untitled, type NoteMeta } from "../../lib/notes";
 import { promptDialog } from "../ask";
 import { LEAVE_MS, PageMenu } from "./PageMenu";
@@ -647,9 +648,21 @@ export default function NoteEditor({
           return true;
         },
       },
-      handleClick: (_view, _pos, event) => {
+      handleClick: (view, _pos, event) => {
         // Only a plain left click opens a link: a right click (or ⌃-click, the Mac's right click) is for the menu
         if (event.button !== 0 || event.ctrlKey) return false;
+        // A click on an image opens Gerdr's lightbox (zoom, pan, ← → through the note's images), as in a chat. Selecting
+        // it for cut / delete is still a right click, its ⋮⋮ handle or the arrow keys.
+        if (event.target instanceof HTMLImageElement && view.dom.contains(event.target)) {
+          const imgs = Array.from(view.dom.querySelectorAll("img"));
+          const items = imgs.map((img) => {
+            const raw = new URL(img.currentSrc || img.src, location.href);
+            const file = raw.origin === location.origin && raw.pathname === "/api/fs/raw" ? raw.searchParams.get("path") : null;
+            return { url: img.currentSrc || img.src, alt: img.alt || undefined, path: file ?? undefined };
+          });
+          openLightbox(items, imgs.indexOf(event.target), event.target);
+          return true;
+        }
         const a = (event.target as HTMLElement | null)?.closest?.("a");
         const href = a?.getAttribute("href");
         if (!href) return false;
