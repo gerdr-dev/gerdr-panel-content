@@ -113,25 +113,9 @@
   }
 }
 
-/* 笔记 (components/notes/NoteEditor.tsx): on top of Gerdr's own .gerdr-editor rules (the artifacts folder's editor) */
+/* 笔记 (components/notes/NoteEditor.tsx): on top of Gerdr's own editor rules (.gerdr-editor, its editor.css) */
 .note-editor .ProseMirror {
-  min-height: 0; /* the click-to-write space under the text is NoteEditor's own */
   font-size: 15px;
-}
-/* The placeholder overlays the empty line. A zero-height float lets wrapped text spill into the next block. */
-.note-editor .ProseMirror :is(p, h1, h2, h3, h4).is-empty {
-  position: relative;
-}
-.note-editor .ProseMirror :is(p, h1, h2, h3, h4).is-empty::before {
-  content: attr(data-placeholder);
-  position: absolute;
-  inset-inline: 0;
-  top: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  pointer-events: none;
-  color: color-mix(in oklch, var(--muted-foreground) 55%, transparent);
 }
 /* A link to a page that was deleted: struck through and faded (a click says so instead of opening) */
 .note-editor .ProseMirror a.page-gone {
@@ -152,21 +136,4 @@
   margin-right: 0.2em;
   text-decoration: none;
   display: inline-block;
-}
-.note-editor .ProseMirror a {
-  cursor: pointer;
-}
-.note-editor .ProseMirror > .ProseMirror-selectednode {
-  border-radius: 4px;
-  background: color-mix(in oklch, var(--brand) 12%, transparent);
-  outline: none;
-}
-.note-editor .ProseMirror ::selection {
-  background: color-mix(in oklch, var(--brand) 25%, transparent);
-}
-.note-editor .ProseMirror ul[data-type="taskList"] input[type="checkbox"] {
-  width: 15px;
-  height: 15px;
-  accent-color: var(--brand);
-  cursor: pointer;
 }
