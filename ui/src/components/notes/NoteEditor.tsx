@@ -616,8 +616,22 @@ export default function NoteEditor({
       },
       // Right click on a page block: that page's menu (copy its link, a page under it, delete…)
       handleDOMEvents: {
-        contextmenu: (_view, event) => {
-          const id = noteOfHref((event.target as HTMLElement | null)?.closest?.("a")?.getAttribute("href"));
+        contextmenu: (view, event) => {
+          // Right-clicking an image selects it first, as a left click would. Gerdr's menu enables Cut / Copy only when
+          // something is selected, so without this an image had to be clicked before it could be cut (user report).
+          const target = event.target as HTMLElement | null;
+          if (target instanceof HTMLImageElement && view.dom.contains(target)) {
+            // posAtDOM on a leaf node view may land just before or just inside it; take the one whose DOM is this image
+            const at = view.posAtDOM(target, 0);
+            const pos = [at, at - 1].find((p) => p >= 0 && view.nodeDOM(p) === target);
+            const sel = view.state.selection;
+            if (pos !== undefined && !(sel instanceof NodeSelection && sel.from === pos)) {
+              view.focus();
+              view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)));
+            }
+            return false;
+          }
+          const id = noteOfHref(target?.closest?.("a")?.getAttribute("href"));
           if (!id) return false;
           event.preventDefault();
           setRefMenu({ id, left: Math.min(event.clientX, window.innerWidth - 184), top: event.clientY });
