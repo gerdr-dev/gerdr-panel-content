@@ -1,9 +1,9 @@
-// The favourites (收藏夹): good work the user came across (a video, an article, a post), kept and taken apart by AI
-// to learn from. One JSON file in user/data/ (this person's), a folder per favourite by its number
+// The favourites (收藏夹): good work the user came across (a video, an article, a post), saved for reference or analysed on
+// request. One JSON file in user/data/ (this person's), a folder per favourite by its number
 // (~/Gerdr/<project>/收藏/f3/), like a content's. A helper file (leading _): nothing here is callable from a page.
 
-export type FavStatus = "analyzing" | "done" | "failed";
-export const FAV_STATUSES: FavStatus[] = ["analyzing", "done", "failed"];
+export const FAV_STATUSES = ["saved", "analyzing", "done", "failed"] as const;
+export type FavStatus = (typeof FAV_STATUSES)[number];
 
 /** Who handed it over: another panel (the secretary), a conversation, a task. */
 export type FavFrom = { panel?: string; session?: string; task?: string; label?: string };
@@ -15,7 +15,7 @@ export type Favorite = {
   /** What the user said, as they said it. */
   text: string;
   status: FavStatus;
-  /** One or two lines: what it is and why it's good (written by its conversation). */
+  /** One or two lines: what to come back for (written by its conversation). */
   summary?: string;
   tags?: string[];
   session?: string;

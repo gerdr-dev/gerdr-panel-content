@@ -13,7 +13,7 @@
 //   description: "…"      one line saying what's in it: what search results and the index show
 //   content: "c3"         this page is a content (a piece of work: its status, folder, conversation and publish
 //                         records are in user/data/contents.json, by that number); every content has one page
-//   favorite: "f3"        this page is a favourite (good work kept and taken apart: user/data/favorites.json)
+//   favorite: "f3"        this page is a favourite (saved reference: user/data/favorites.json)
 //   kind: "profile"       this page is 我的定位: what AI writes every piece from (its text, as written)
 //   by: "me"              who wrote it: me / ai
 //   created: 1765700000000
@@ -165,7 +165,7 @@ function pageOf(ctx: Ctx, key: "content" | "favorite", x: { id: string; title: s
 
 /** The top-level 「收藏」 page, made when missing. */
 export const favoritesHome = (ctx: Ctx) =>
-  home(ctx, all(ctx).map((n) => n.meta), "收藏", "🔖", "看到的好作品，AI 拆解它为什么好、哪些手法能借鉴；写东西时 AI 也来这里找参考", "favorites");
+  home(ctx, all(ctx).map((n) => n.meta), "收藏", "🔖", "保存作品、画面和灵感，想深入了解时再按问题拆解。", "favorites");
 
 export const pageForContent = (ctx: Ctx, c: { id: string; title: string }) => pageOf(ctx, "content", c);
 export const pageForFavorite = (ctx: Ctx, x: { id: string; title: string; summary?: string; tags?: string[] }) => pageOf(ctx, "favorite", x);

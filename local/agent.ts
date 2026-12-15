@@ -79,7 +79,7 @@ export const tools = {
   },
   favorite_add: {
     description:
-      "File what the user sent into their favourites (收藏, each a page under the 收藏 page in 内容) before taking it apart: text is their words with the link as they wrote it; files are the paths of pictures or files that came with it. Returns its id and folder: work in that folder (拆解.md, downloads, key frames) and write back with favorite_update. One call per work they send.",
+      "Save one favourite per work with the user’s words, original link and attachment paths. Returns id, page and folder. Follow collect-analysis to record the requested details. Only analyse when asked.",
     input: {
       type: "object",
       properties: {
@@ -90,7 +90,7 @@ export const tools = {
   },
   favorite_update: {
     description:
-      "Write back what you found about the favourite (收藏) you are taking apart: title (the work's own name, or one line saying what it is), summary (one or two lines: what it is and why it's good), tags (3–5), status (done when 拆解.md is written; failed when you couldn't get at the work, with summary saying why). Leave id out for your own.",
+      "Update a favourite by id. Use the original title, a summary of what to revisit, and searchable tags. Use saved for bookmarks and visual references, done only for completed requested analysis in 拆解.md, failed for an unmet request with the reason. Omit status for metadata-only edits.",
     input: {
       type: "object",
       properties: {
@@ -104,7 +104,7 @@ export const tools = {
   },
   favorite_list: {
     description:
-      "The user's favourites (收藏): good work they kept, each taken apart in 拆解.md in its folder (why it's good, what can be borrowed). Look here for references before writing a content: find the related ones by title / summary / tags and read their 拆解.md.",
+      "Find saved references by title, summary or tags. Check the page and its folder for originals, images, 画面参考.md or an optional 拆解.md.",
     input: { type: "object", properties: {} },
   },
 };
@@ -142,7 +142,7 @@ export function content_add_post(input: { id?: string; platform: string; url?: s
 function myFavorite(ctx: Ctx, id?: string) {
   if (id) return findFav(loadFavorites(ctx), id);
   const x = favoriteOfSession(ctx, ctx.caller.session);
-  if (!x) throw new Error("这段对话不是在拆解某条收藏：传 id（favorite_list 里找）");
+  if (!x) throw new Error("当前对话未关联收藏：传 id（favorite_list 里找）");
   return x;
 }
 
@@ -186,7 +186,7 @@ export function instructions(_: unknown, ctx: Ctx) {
   const where = `你是内容面板里的一段对话，工作目录是 ${root}：用户的每条内容（文章、图文、视频……）一个按编号起名的文件夹（c3/），里面的 稿子.md 是这条内容的要求。消息前面附的「正在看」（<gerdr-screen>）是用户发话时开着的那条内容和文件，「这篇」「这段」「这个文件」指的就是它。做法见 content-studio skill。用户的笔记（各平台写法、拆解方法、运营和视频笔记、灵感）用 note_search / note_read 查，动手前先查有没有相关的；用户确认过的做法、拆解得出的结论用 note_write 记成笔记。`;
   const fav = favoriteOfSession(ctx, ctx.caller.session);
   if (fav)
-    return `你是内容面板里拆解一条收藏的对话：收藏 ${fav.id}「${fav.title}」，文件夹 ${favFolderOf(ctx, fav).path}，用户的原话和链接在里面的 原文.md，拆解写在 拆解.md。做法见 collect-analysis skill；拆解有了新结论就用 favorite_update 写回 title / summary / tags，做完把 status 设成 done。`;
+    return `你在整理收藏 ${fav.id}「${fav.title}」，文件夹 ${favFolderOf(ctx, fav).path}。先读 原文.md 和用户当前的要求，照 collect-analysis 做。默认收藏，画面参考保留原图或关键帧。只有用户要求分析时才写 拆解.md。用 favorite_update 写回，收藏和画面记录用 saved，完成拆解才用 done。`;
   const c = contentOfSession(ctx, ctx.caller.session);
   if (!c)
     return `${where}用户要新写一条就用 content_create 建（有了编号和文件夹再动手）；说的是已有的哪一条不清楚时，用 content_list 找或者问一句。只动用户说的那几条的文件夹。`;

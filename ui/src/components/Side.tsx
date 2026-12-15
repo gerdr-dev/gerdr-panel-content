@@ -114,9 +114,9 @@ export function Side() {
     <>
       {creating && <NewContent whole onClose={() => setCreating(false)} onMade={made} />}
       {keeping && (
-        <Dialog title="收藏一个好作品" onClose={() => setKeeping(false)} wide whole>
+        <Dialog title="添加收藏" onClose={() => setKeeping(false)} wide whole>
           <FavAdd autoFocus onDone={() => setKeeping(false)} />
-          <p className="-mt-2 text-[12px] text-muted-foreground">收成「收藏」下面的一页，开一段对话拆解它为什么好、哪些手法你能借鉴。</p>
+          <p className="-mt-2 text-[12px] text-muted-foreground">只贴链接就能收藏。也可以写「记下雨夜的画风」或「拆解这段转场」。</p>
         </Dialog>
       )}
     </>
@@ -142,7 +142,7 @@ export function Side() {
             <IconButton title="新作品（可以直接交给 AI 写）" onClick={() => setCreating(true)}>
               <Sparkles className="size-3.5" />
             </IconButton>
-            <IconButton title="收藏一个好作品（AI 拆解）" onClick={() => setKeeping(true)}>
+            <IconButton title="添加收藏" onClick={() => setKeeping(true)}>
               <Bookmark className="size-3.5" />
             </IconButton>
             <AddButton title="新建一页" onClick={newNote} />

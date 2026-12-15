@@ -135,7 +135,7 @@ export function FavBar({ x }: { x: Favorite }) {
   return (
     <div className="mt-3 mb-5 flex flex-wrap items-center gap-2">
       <span className={clsx("rounded-md bg-muted px-2 py-0.5 text-[12px]", FAV_TONE[x.status], x.status === "analyzing" && "animate-pulse")}>{FAV_LABEL[x.status]}</span>
-      <Button variant="ghost" onClick={talk} title="这条收藏的拆解对话">
+      <Button variant="ghost" onClick={talk} title="这条收藏的对话">
         <MessageSquare className={clsx("size-3.5", session?.status === "running" && "animate-pulse text-brand")} />
         接着聊
       </Button>
@@ -166,7 +166,7 @@ export function FavFiles({ x }: { x: Favorite }) {
 }
 
 /**
- * 收藏一条: a link or a few words, filed as a page under 「收藏」 with a conversation taking it apart (favorites.analyze).
+ * 收藏一条: a link or a few words, filed as a page under 「收藏」 with a conversation organising it (favorites.analyze).
  * On the 收藏 page itself, and in a dialog from the 内容 header's bookmark. `onDone`: after it's filed (the dialog closes).
  */
 export function FavAdd({ onDone, autoFocus }: { onDone?: () => void; autoFocus?: boolean }) {
@@ -195,7 +195,7 @@ export function FavAdd({ onDone, autoFocus }: { onDone?: () => void; autoFocus?:
         autoFocus={autoFocus}
         className="min-h-[36px] min-w-0 flex-1 resize-none rounded-md border bg-background px-2 py-1.5 text-[13px] outline-none placeholder:text-muted-foreground/70 focus:border-ring"
         rows={text.includes("\n") ? 3 : 1}
-        placeholder="贴一个好作品的链接或一段话：收成一页，AI 拆解它为什么好"
+        placeholder="贴链接，也可以说想留哪一帧或研究什么"
         value={text}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {
@@ -207,7 +207,7 @@ export function FavAdd({ onDone, autoFocus }: { onDone?: () => void; autoFocus?:
       />
       <Button disabled={!text.trim() || busy} onClick={submit}>
         <Sparkles className="size-3.5" />
-        {busy ? "收藏中…" : "收藏并拆解"}
+        {busy ? "收藏中…" : "收藏"}
       </Button>
     </div>
   );

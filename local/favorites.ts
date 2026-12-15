@@ -1,8 +1,7 @@
-// Each favourite has its own folder and an ordinary panel conversation
-// that writes 拆解.md there (skills/collect-analysis).
+// A favourite can be a bookmark, a visual reference or a requested analysis.
 
 import { writeOutside } from "./_store";
-import { favoritesHome as homePage, get as noteGet, pageForFavorite, positioning, remove as removePage, save as savePage } from "./notes";
+import { favoritesHome as homePage, get as noteGet, pageForFavorite, remove as removePage, save as savePage } from "./notes";
 import { dropFavorite, FAV_STATUSES, favFolderOf, findFav, loadFavorites, updateFavorites, type FavFrom, type Favorite, type FavStatus } from "./_favorites";
 
 const now = () => Date.now();
@@ -40,8 +39,8 @@ function fromLine(from?: FavFrom) {
   return bits.length ? bits.join("，") : "";
 }
 
-/** Files a favourite: its entry (status analyzing) and 原文.md in its folder, with what the person said. */
-async function fileFavorite(ctx: Ctx, input: { text?: string; files?: { path: string; name?: string }[]; from?: FavFrom }) {
+/** Files a favourite: its entry and 原文.md in its folder, with what the person said. */
+async function fileFavorite(ctx: Ctx, input: { text?: string; files?: { path: string; name?: string }[]; from?: FavFrom }, status: FavStatus) {
   const text = (input?.text ?? "").trim();
   const files = (input?.files ?? []).filter((f) => f?.path);
   if (!text && !files.length) throw new Error("贴一个链接，或者说一句要收藏什么");
@@ -52,7 +51,7 @@ async function fileFavorite(ctx: Ctx, input: { text?: string; files?: { path: st
       title: shortTitle(text, url),
       ...(url ? { url } : {}),
       text,
-      status: "analyzing",
+      status,
       ...(input?.from ? { from: input.from } : {}),
       createdAt: now(),
       updatedAt: now(),
@@ -90,22 +89,19 @@ async function fileFavorite(ctx: Ctx, input: { text?: string; files?: { path: st
   return { x, dir, url, page };
 }
 
-/** Save a submission from the favourites page and start its analysis. */
+/** Keep the original API name for callers. The person’s words decide what to collect. */
 export async function analyze(input: { text?: string; files?: { path: string; name?: string }[]; from?: FavFrom; agent?: string }, ctx: Ctx) {
   const files = (input?.files ?? []).filter((f) => f?.path);
-  const { x, dir, url, page } = await fileFavorite(ctx, input);
+  const { x, dir, url, page } = await fileFavorite(ctx, input, "analyzing");
   const prompt = [
-    "收藏并拆解这份作品，照 collect-analysis 这个 skill 做。",
+    "照 collect-analysis 整理这条收藏。先读原文.md，按用户的用途决定留下什么。",
     "",
     `收藏编号 ${x.id}，文件夹 ${dir}（也是你的工作目录）。用户的原话和链接在里面的 原文.md。`,
     ...(url ? [`链接：${url}`] : []),
     ...(files.length ? [`一起来的文件：${files.map((f) => f.path).join("、")}`] : []),
     "",
-    "拆解写进这个文件夹的 拆解.md，下载的视频、截下的关键帧也放在这里。",
-    "做完用 favorite_update 写回：title（作品本来的名字或一句话说它是什么）、summary（一两句：它是什么、为什么好）、tags（3–5 个），status 设成 done。拿不到内容做不下去，就把 status 设成 failed，summary 写清卡在哪。",
-    "",
-    "我的定位（拆解里「对我有什么用」照它写）：",
-    positioning(ctx),
+    "默认记录来源和备注。想记画风或画面就留原图或代表帧和时间点。用户要分析时才按具体问题拆解。",
+    `收藏页编号 ${page}。用 favorite_update 写回标题、摘要和标签。记录用 saved，完成所请求的拆解才用 done。未能满足的请求用 failed 说明原因。`,
   ].join("\n");
   const agent = input?.agent || collectAgent(ctx);
   const s = await ctx.sessions.start({
@@ -116,6 +112,9 @@ export async function analyze(input: { text?: string; files?: { path: string; na
     workspace: "none",
     tags: { favorite: x.id },
     ...(agent ? { agent } : {}),
+  }).catch((error) => {
+    edit({ id: x.id, status: "failed", summary: "原文已收藏，未能启动整理对话。" }, ctx);
+    throw error;
   });
   updateFavorites(ctx, (f) => {
     const y = findFav(f, x.id);
@@ -123,12 +122,12 @@ export async function analyze(input: { text?: string; files?: { path: string; na
     y.sessions = [s.id];
     y.updatedAt = now();
   });
-  return { summary: `收进了收藏 ${x.id}「${x.title}」，开了一段拆解对话`, id: x.id, page, folder: dir, session: s.id };
+  return { summary: `收进了收藏 ${x.id}「${x.title}」，正在整理`, id: x.id, page, folder: dir, session: s.id };
 }
 
 /** A favourite filed from a conversation (the favorite_add tool): linked to that conversation. → { id, folder, title } */
 export async function add(input: { text?: string; files?: { path: string; name?: string }[] }, ctx: Ctx) {
-  const { x, dir } = await fileFavorite(ctx, input);
+  const { x, dir, page } = await fileFavorite(ctx, input, "saved");
   const session = ctx.caller.session;
   if (session)
     updateFavorites(ctx, (f) => {
@@ -136,7 +135,7 @@ export async function add(input: { text?: string; files?: { path: string; name?:
       y.session = session;
       y.sessions = [session];
     });
-  return { id: x.id, folder: dir, title: x.title };
+  return { id: x.id, folder: dir, title: x.title, page };
 }
 
 /** The page the favourites are under (「收藏」, made when missing): what /favorites opens. */
@@ -217,7 +216,7 @@ export async function chat(input: { id: string }, ctx: Ctx) {
 
 /**
  * A favourite's conversation finished a turn the user didn't drive (triggers/favorites.json): it shows as new and the
- * rail button gets a dot; one still "analyzing" (the agent forgot favorite_update) counts as done.
+ * rail button gets a dot; only an explicit update can mark an analysis done.
  */
 export function onSession(input: { event: { data: { id: string; status: string; prev?: string } } }, ctx: Ctx) {
   const d = input.event?.data;
@@ -228,7 +227,7 @@ export function onSession(input: { event: { data: { id: string; status: string; 
   updateFavorites(ctx, (f) => {
     const x = f.items.find((y) => y.session === d.id)!;
     x.fresh = true;
-    if (x.status === "analyzing") x.status = "done";
+    if (x.status === "analyzing") x.status = "saved";
     x.updatedAt = now();
   });
   ctx.badge.add();

@@ -34,7 +34,7 @@ export function NoteTree({ className, flush }: { className?: string; flush?: boo
   const works = useMemo(() => new Map((contents ?? []).map((c) => [c.id, c])), [contents]);
   const busy = useSessions((s) => !!s.tags?.content && (s.status === "running" || s.status === "waiting")) as { tags?: Record<string, string> }[];
   const working = useMemo(() => new Set(busy.map((s) => s.tags!.content)), [busy]);
-  // A favourite says only what's worth a look: being taken apart, failed, or done and not seen yet
+  // A favourite says only what's worth a look: in progress, failed or unseen
   const { data: favList } = useRun<Favorite[]>("favorites.list");
   const favs = useMemo(() => new Map((favList ?? []).map((x) => [x.id, x])), [favList]);
 
@@ -121,6 +121,7 @@ function Row(p: {
   drag: ReturnType<ReturnType<typeof useTreeDrag>["rowProps"]>;
   onOpenPage: (id: string) => void;
 }) {
+  const showFav = p.fav && (p.fav.status === "analyzing" || p.fav.status === "failed" || p.fav.fresh);
   const [menu, setMenu] = useState<{ left: number; top: number } | null>(null);
   return (
     <div
@@ -160,16 +161,16 @@ function Row(p: {
           <span className={clsx("text-[11px]", STATUS_TONE[p.work.status])}>{STATUS_LABEL[p.work.status]}</span>
         </span>
       )}
-      {p.fav && (p.fav.status !== "done" || p.fav.fresh) && (
+      {p.fav && showFav && (
         <span className={clsx("flex shrink-0 items-center gap-1.5", !menu && "group-hover/row:hidden")}>
-          {p.fav.status === "done" ? (
-            <span className="size-1.5 rounded-full bg-brand" title="AI 拆解完了" />
+          {p.fav.status === "done" || p.fav.status === "saved" ? (
+            <span className="size-1.5 rounded-full bg-brand" title="收藏有更新" />
           ) : (
             <span className={clsx("text-[11px]", FAV_TONE[p.fav.status], p.fav.status === "analyzing" && "animate-pulse")}>{FAV_LABEL[p.fav.status]}</span>
           )}
         </span>
       )}
-      <span className={clsx("shrink-0 items-center", menu ? "flex" : p.work || (p.fav && (p.fav.status !== "done" || p.fav.fresh)) ? "hidden group-hover/row:flex" : "flex invisible group-hover/row:visible")}>
+      <span className={clsx("shrink-0 items-center", menu ? "flex" : p.work || showFav ? "hidden group-hover/row:flex" : "flex invisible group-hover/row:visible")}>
         <button title="更多" onClick={(e) => {
             e.stopPropagation();
             const r = e.currentTarget.getBoundingClientRect();

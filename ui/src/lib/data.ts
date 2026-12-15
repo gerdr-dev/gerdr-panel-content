@@ -76,9 +76,9 @@ export function ago(ms: number) {
   return `${d.getMonth() + 1}月${d.getDate()}日`;
 }
 
-export type FavStatus = "analyzing" | "done" | "failed";
-export const FAV_LABEL: Record<FavStatus, string> = { analyzing: "拆解中", done: "已拆解", failed: "没拆成" };
-export const FAV_TONE: Record<FavStatus, string> = { analyzing: "text-brand", done: "text-ok", failed: "text-bad" };
+export type FavStatus = "saved" | "analyzing" | "done" | "failed";
+export const FAV_LABEL: Record<FavStatus, string> = { saved: "已收藏", analyzing: "整理中", done: "已拆解", failed: "整理未完成" };
+export const FAV_TONE: Record<FavStatus, string> = { saved: "text-muted-foreground", analyzing: "text-brand", done: "text-ok", failed: "text-bad" };
 export type Favorite = {
   id: string;
   title: string;
