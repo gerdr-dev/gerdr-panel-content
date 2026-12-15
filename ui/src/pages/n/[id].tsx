@@ -384,6 +384,7 @@ function Children({ kids, tree, onOpen, onAdd }: { kids: NoteMeta[]; tree: Retur
           新建
         </button>
       </div>
+      {/* Keep the whole row one drag target: crossing from the title to its edge just before release can lose the drop. */}
       {kids.map((k) => (
         <button
           key={k.id}
@@ -394,7 +395,7 @@ function Children({ kids, tree, onOpen, onAdd }: { kids: NoteMeta[]; tree: Retur
             setMenu({ n: k, left: Math.min(e.clientX, window.innerWidth - 184), top: e.clientY });
           }}
           className={clsx(
-            "relative flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[14px]",
+            "relative flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[14px] [&>*]:pointer-events-none",
             look(k.id).dragging && "opacity-40",
             look(k.id).drop === "inside" ? "bg-brand/15 ring-1 ring-brand/50" : "hover:bg-accent",
             menu?.n.id === k.id && "bg-accent",

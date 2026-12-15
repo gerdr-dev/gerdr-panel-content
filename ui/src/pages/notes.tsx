@@ -88,24 +88,18 @@ function Block({ title, children }: { title: string; children: React.ReactNode }
 const Icon = ({ n, size = "size-4" }: { n: NoteMeta; size?: string }) =>
   n.icon ? <span className="w-5 shrink-0 text-center leading-none">{n.icon}</span> : <FileText className={clsx(size, "shrink-0 text-muted-foreground")} />;
 
-/** A page with the pages above it as a path (写法 › X), so its place in the tree reads at a glance. */
+/** Title first, followed by the parent path in the space left before the timestamp. */
 function PathRow({ n, byId, sub, right, onOpen }: { n: NoteMeta; byId: Map<string, NoteMeta>; sub?: string; right: string; onOpen: () => void }) {
-  const up = ancestors(byId, n.id);
+  const path = ancestors(byId, n.id).map((p) => (p.icon ? p.icon + " " : "") + untitled(p)).join(" › ");
   return (
     <button onClick={onOpen} className="flex w-full items-start gap-2.5 rounded-md px-2 py-1.5 text-left hover:bg-accent/60">
       <span className="mt-0.5">
         <Icon n={n} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="flex min-w-0 items-center gap-1 text-[14px]">
-          {up.map((p) => (
-            <span key={p.id} className="flex shrink-0 items-center gap-1 text-muted-foreground">
-              {p.icon && <span className="text-[12px]">{p.icon}</span>}
-              <span className="max-w-32 truncate">{untitled(p)}</span>
-              <ChevronRight className="size-3 opacity-60" />
-            </span>
-          ))}
-          <span className={clsx("truncate font-medium", !n.title && "text-muted-foreground")}>{untitled(n)}</span>
+        <span className="flex min-w-0 items-baseline gap-2 text-[14px]">
+          <span className={clsx("truncate font-medium", path && "max-w-[75%]", !n.title && "text-muted-foreground")} title={untitled(n)}>{untitled(n)}</span>
+          {path && <span className="min-w-0 flex-1 truncate text-[12px] text-muted-foreground" title={path}>{path}</span>}
         </span>
         {sub && <span className="mt-0.5 block truncate text-[12px] text-muted-foreground">{sub}</span>}
       </span>
