@@ -207,7 +207,10 @@ function TopBar({ trail, cur, state, onOpen, onHome, onRemoved }: { trail: NoteM
           <span className="truncate">{untitled(cur)}</span>
         </span>
       </div>
-      <span className="shrink-0 text-[11px] text-muted-foreground">{state === "saved" ? `${cur.by === "ai" ? "AI 写的 · " : ""}${ago(cur.updated)}改过` : state === "saving" ? "保存中…" : "未保存"}</span>
+      {/* Reserve the longest timestamp across all save states so typing never shifts the breadcrumb. */}
+      <span className={clsx("shrink-0 whitespace-nowrap text-right text-[11px] text-muted-foreground", cur.by === "ai" ? "w-[11.5em]" : "w-[7em]")}>
+        {state === "saved" ? `${cur.by === "ai" ? "AI 写的 · " : ""}${ago(cur.updated)}改过` : state === "saving" ? "保存中…" : "未保存"}
+      </span>
       <div className="relative">
         <button onClick={() => setMenu((m) => !m)} className="flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent">
           <MoreHorizontal className="size-4" />
