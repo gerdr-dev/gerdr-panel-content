@@ -958,15 +958,26 @@ function SelectionBar({ editor }: { editor: Editor; host: React.RefObject<HTMLDi
   const [selecting, setSelecting] = useState(false);
   useEffect(() => {
     const dom = editor.view.dom;
+    let frame = 0;
+    let pressed = false;
     const start = (e: PointerEvent) => {
-      if (e.button === 0) setSelecting(true);
+      if (e.button !== 0) return;
+      cancelAnimationFrame(frame);
+      pressed = true;
+      setSelecting(true);
     };
-    const end = () => setSelecting(false);
+    const end = () => {
+      if (!pressed) return;
+      pressed = false;
+      // Clicking inside a selection collapses it on mouseup, after pointerup. Don't reopen on the old range.
+      frame = requestAnimationFrame(() => setSelecting(false));
+    };
     dom.addEventListener("pointerdown", start, true);
     window.addEventListener("pointerup", end, true);
     window.addEventListener("pointercancel", end, true);
     window.addEventListener("blur", end);
     return () => {
+      cancelAnimationFrame(frame);
       dom.removeEventListener("pointerdown", start, true);
       window.removeEventListener("pointerup", end, true);
       window.removeEventListener("pointercancel", end, true);
@@ -976,7 +987,9 @@ function SelectionBar({ editor }: { editor: Editor; host: React.RefObject<HTMLDi
   const { selection, doc } = editor.state;
   const { from, to, empty } = selection;
   // Class names are minified in production. A block, an atom or just a paragraph break has no text to format.
-  const isText = !selecting && editor.isFocused && !empty && !(selection instanceof NodeSelection) && !!doc.textBetween(from, to).trim();
+  // The native range can already be collapsed while ProseMirror is still waiting for selectionchange.
+  const isText = !selecting && editor.isFocused && !empty && !(selection instanceof NodeSelection)
+    && !editor.view.dom.ownerDocument.getSelection()?.isCollapsed && !!doc.textBetween(from, to).trim();
   const sel = useRef({ from, to });
   if (isText) sel.current = { from, to };
   const anchor = useMemo(
