@@ -11,7 +11,7 @@
  * a version conflict, so a different version here would mix two). Everything tiptap comes from @tiptap/react and the
  * extension packages, never @tiptap/core directly: a second copy of core under another URL breaks it.
  */
-import { EditorContent, Extension, mergeAttributes, Node as TNode, useEditor, type Editor } from "@tiptap/react";
+import { EditorContent, Extension, Node as TNode, useEditor, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Link from "@tiptap/extension-link";
 import { Markdown } from "@tiptap/markdown";
@@ -20,7 +20,7 @@ import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table
 import { TaskItem, TaskList } from "@tiptap/extension-list";
 import { Placeholder } from "@tiptap/extensions";
 import Suggestion from "@tiptap/suggestion";
-import { NodeSelection, PluginKey, TextSelection, type EditorState } from "@tiptap/pm/state";
+import { NodeSelection, PluginKey, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 import {
   Bold,
   Code,
@@ -253,11 +253,49 @@ const match = (q: string, ...hay: (string | undefined)[]) => {
   return !s || hay.some((h) => h?.toLowerCase().includes(s));
 };
 
+// ---- pasted images ----
+
+// Keep the bytes next to the Markdown. The dot directory stays out of ctx.fs.list's recursive page scan.
+async function saveImage(dir: string, file: File) {
+  const ext = /^image\/(png|jpeg|gif|webp|avif|bmp|svg\+xml)$/i.exec(file.type)?.[1]?.replace("+xml", "");
+  if (!ext) throw new Error(`不支持 ${file.type}`);
+  const id = Array.from(crypto.getRandomValues(new Uint32Array(4)), (n) => n.toString(16).padStart(8, "0")).join("");
+  const src = `.images/${id}.${ext}`;
+  const res = await fetch(`/api/fs/file?path=${encodeURIComponent(dir + src)}&ifMatch=none`, {
+    method: "PUT",
+    headers: { "X-Gerdr": "1" },
+    body: file,
+  });
+  if (!res.ok) throw new Error((await res.json().catch(() => null))?.error || res.statusText);
+  return { type: "image", attrs: { src } };
+}
+
+async function pasteImages(editor: Editor, dir: string, files: File[]) {
+  // Keep the paste at the original selection if the person moves on while a file is being written.
+  let { from, to } = editor.state.selection;
+  const track = ({ transaction: tr }: { transaction: Transaction }) => {
+    from = tr.mapping.map(from, -1);
+    to = tr.mapping.map(to, -1);
+  };
+  editor.on("transaction", track);
+  try {
+    const images = await Promise.all(files.map((file) => saveImage(dir, file)));
+    if (editor.isDestroyed) return;
+    const sel = editor.state.selection;
+    editor.commands.insertContentAt({ from, to }, images, { updateSelection: sel.from === from && sel.to === to });
+  } catch (err) {
+    toast.error(`图片没粘贴上：${(err as Error).message}`);
+  } finally {
+    editor.off("transaction", track);
+  }
+}
+
 // ---- the editor ----
 
 export type NoteEditorApi = { focusStart: () => void; editor: Editor };
 
 export default function NoteEditor({
+  path,
   value,
   onChange,
   pages,
@@ -266,6 +304,7 @@ export default function NoteEditor({
   onReady,
   self,
 }: {
+  path: string;
   /** This page's id: a link to itself isn't "deleted" though it isn't in `pages`. */
   self?: string;
   /** The Markdown when mounted (remount with a key to load another version). */
@@ -279,6 +318,7 @@ export default function NoteEditor({
   onSubpage: () => Promise<{ id: string; title: string } | null>;
   onReady?: (api: NoteEditorApi) => void;
 }) {
+  const dir = path.slice(0, path.lastIndexOf("/") + 1);
   const change = useRef(onChange);
   change.current = onChange;
   const selfId = useRef(self);
@@ -494,8 +534,13 @@ export default function NoteEditor({
       Markdown.configure({ markedOptions: { gfm: true } }),
       mdTweaks,
       Image.extend({
-        renderHTML({ HTMLAttributes }) {
-          return ["img", mergeAttributes(this.options.HTMLAttributes, HTMLAttributes)];
+        // Resolve only for display. Copying a block and saving Markdown both keep its portable src.
+        addNodeView: () => ({ HTMLAttributes }) => {
+          const img = document.createElement("img");
+          const { src, ...attrs } = HTMLAttributes;
+          for (const [key, value] of Object.entries(attrs)) if (value != null) img.setAttribute(key, String(value));
+          img.src = src?.startsWith(".images/") ? `/api/fs/raw?path=${encodeURIComponent(dir + src)}` : src;
+          return { dom: img };
         },
       }),
       Table.extend({ renderMarkdown: (node: Json, h: Helpers) => compactTable(node, h) }).configure({ resizable: false }),
@@ -531,7 +576,7 @@ export default function NoteEditor({
         },
       }),
     ];
-  }, []);
+  }, [dir]);
 
   const editor = useEditor({
     extensions,
@@ -545,16 +590,22 @@ export default function NoteEditor({
       transformPastedHTML: (html) => html.split(`href="${location.origin}/`).join('href="'),
       // A page's file path pasted as plain text (copied from a chat, Finder, a terminal) becomes a link to that page;
       // 复制链接 also puts the link itself (text/html), which the editor pastes as it is
-      handlePaste: (view, event) => {
+      handlePaste: (_view, event, slice) => {
         const data = event.clipboardData;
-        if (!data || data.getData("text/html")) return false;
+        const ed = editorRef.current;
+        if (!data || !ed) return false;
+        // A copied picture often carries HTML too. Leave rich selections containing actual text to ProseMirror.
+        const images = Array.from(data.files).filter((file) => file.type.startsWith("image/"));
+        const html = data.getData("text/html");
+        if (images.length && !(html && slice.content.textBetween(0, slice.content.size).trim())) {
+          void pasteImages(ed, dir, images);
+          return true;
+        }
+        if (html) return false;
         const id = noteOfPath(data.getData("text/plain"));
         const n = id ? pageList.current.find((p) => p.id === id) : undefined;
         if (!n) return false;
-        const ed = editorRef.current;
-        if (!ed) return false;
         ed.chain().focus().insertContent([pageRef(n), { type: "text", text: " " }]).run();
-        void view;
         return true;
       },
       // Right click on a page block: that page's menu (copy its link, a page under it, delete…)
@@ -706,7 +757,7 @@ function BlockHandle({ editor }: { editor: Editor }) {
     const host = wrap.current?.parentElement;
     if (!host) return;
     const move = (e: MouseEvent) => {
-      if (menuAt) return;
+      if (menuAt || e.buttons) return;
       const el = blockAt(editor, e.clientY);
       if (!el) return setHover(null);
       const hr = host.getBoundingClientRect();
@@ -897,8 +948,29 @@ function BlockMenu({ editor, pos, top, onClose }: { editor: Editor; pos: number;
  * there's no room above) and comes and goes with Gerdr's animation. Focus stays in the text.
  */
 function SelectionBar({ editor }: { editor: Editor; host: React.RefObject<HTMLDivElement | null> }) {
-  const { from, to, empty } = editor.state.selection;
-  const isText = !empty && editor.state.selection.constructor.name !== "NodeSelection" && editor.isFocused;
+  // During a backwards drag the bar would appear directly under the pointer, covering the previous line.
+  const [selecting, setSelecting] = useState(false);
+  useEffect(() => {
+    const dom = editor.view.dom;
+    const start = (e: PointerEvent) => {
+      if (e.button === 0) setSelecting(true);
+    };
+    const end = () => setSelecting(false);
+    dom.addEventListener("pointerdown", start, true);
+    window.addEventListener("pointerup", end, true);
+    window.addEventListener("pointercancel", end, true);
+    window.addEventListener("blur", end);
+    return () => {
+      dom.removeEventListener("pointerdown", start, true);
+      window.removeEventListener("pointerup", end, true);
+      window.removeEventListener("pointercancel", end, true);
+      window.removeEventListener("blur", end);
+    };
+  }, [editor]);
+  const { selection, doc } = editor.state;
+  const { from, to, empty } = selection;
+  // Class names are minified in production. A block, an atom or just a paragraph break has no text to format.
+  const isText = !selecting && editor.isFocused && !empty && !(selection instanceof NodeSelection) && !!doc.textBetween(from, to).trim();
   const sel = useRef({ from, to });
   if (isText) sel.current = { from, to };
   const anchor = useMemo(

@@ -141,7 +141,7 @@ export default function NotePage() {
 
   if (error) return <div className="p-8 text-[13px] text-bad">{error.includes("没有这篇") ? "这页不在了（可能被删了）。" : error}</div>;
   // Nothing while the first load is on its way (a few ms: a text there only blinked); a page seen before draws at once
-  if (!cur || !shown || shown.id !== id) return null;
+  if (!note || !cur || !shown || shown.id !== id) return null;
 
   return (
     // ⌘S is ours here (Gerdr's is "stash the composer's message", data-own-keys leaves it to us): save now
@@ -164,6 +164,7 @@ export default function NotePage() {
           {kids.some((k) => k.favorite) && <FavAdd />}
           <NoteEditor
             key={`${id}:${shown.v}`}
+            path={note.path}
             value={shown.body}
             self={id}
             onChange={onBody}
