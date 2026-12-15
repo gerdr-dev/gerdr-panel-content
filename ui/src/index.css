@@ -118,10 +118,18 @@
   min-height: 0; /* the click-to-write space under the text is NoteEditor's own */
   font-size: 15px;
 }
+/* The placeholder overlays the empty line. A zero-height float lets wrapped text spill into the next block. */
+.note-editor .ProseMirror :is(p, h1, h2, h3, h4).is-empty {
+  position: relative;
+}
 .note-editor .ProseMirror :is(p, h1, h2, h3, h4).is-empty::before {
   content: attr(data-placeholder);
-  float: left;
-  height: 0;
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   pointer-events: none;
   color: color-mix(in oklch, var(--muted-foreground) 55%, transparent);
 }
