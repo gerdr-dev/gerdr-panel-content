@@ -156,7 +156,7 @@ function Dir({ kids, byId, onOpen }: { kids: Map<string, NoteMeta[]>; byId: Map<
             </button>
             <button onClick={() => onOpen(n.id)} className="flex min-w-0 flex-1 items-center gap-2 py-1.5 text-left">
               <Icon n={n} />
-              <span className={clsx("shrink-0 truncate text-[14px]", !n.title && "text-muted-foreground")}>{untitled(n)}</span>
+              <span className={clsx("min-w-0 truncate text-[14px]", !n.title && "text-muted-foreground")}>{untitled(n)}</span>
               {sub.length > 0 && <span className="shrink-0 text-[11px] text-muted-foreground">{sub.length}</span>}
             </button>
           </div>
