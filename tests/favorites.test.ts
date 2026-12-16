@@ -57,3 +57,10 @@ test("failed startup keeps the source and does not leave the page busy", async (
   expect(item.status).toBe("failed");
   expect(files.get(item.folder + "/原文.md")).toContain("https://example.org/night");
 });
+
+test("a switch of agents moves the favourite's conversation to the new one", async () => {
+  const { ctx } = fixture();
+  const { id } = await analyze({ text: "https://example.org/switch" }, ctx);
+  onSession({ event: { data: { id: "next", status: "idle", continues: "test" } } }, ctx);
+  expect(get({ id }, ctx).session).toBe("next");
+});

@@ -285,8 +285,17 @@ export function savePresetList(input: { presets: Preset[] }, ctx: Ctx) {
  * A worker of ours changed status (triggers/workers.json): when one finished a turn the user didn't drive, its content
  * shows "AI 做完了" and the rail button gets a dot, until the user opens it.
  */
-export function onSession(input: { event: { data: { id: string; status: string; prev?: string } } }, ctx: Ctx) {
+export function onSession(input: { event: { data: { id: string; status: string; prev?: string; continues?: string } } }, ctx: Ctx) {
   const d = input.event?.data;
+  // The person switched the content's conversation to another agent (its pane's menu): the page's 对话 opens the new one
+  if (d?.continues && loadContents(ctx).items.some((x) => x.session === d.continues)) {
+    updateContents(ctx, (f) => {
+      for (const c of f.items.filter((x) => x.session === d.continues)) {
+        c.session = d.id;
+        c.sessions = [...new Set([...(c.sessions ?? []), d.id])];
+      }
+    });
+  }
   if (!d || d.status !== "idle" || d.prev !== "running") return;
   if (ctx.sessions.get(d.id)?.byPerson) return;
   let hit = false;

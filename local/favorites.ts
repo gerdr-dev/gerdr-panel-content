@@ -218,8 +218,17 @@ export async function chat(input: { id: string }, ctx: Ctx) {
  * A favourite's conversation finished a turn the user didn't drive (triggers/favorites.json): it shows as new and the
  * rail button gets a dot; only an explicit update can mark an analysis done.
  */
-export function onSession(input: { event: { data: { id: string; status: string; prev?: string } } }, ctx: Ctx) {
+export function onSession(input: { event: { data: { id: string; status: string; prev?: string; continues?: string } } }, ctx: Ctx) {
   const d = input.event?.data;
+  // Switched to another agent (its pane's menu): the favourite's 对话 opens the new conversation
+  if (d?.continues && loadFavorites(ctx).items.some((y) => y.session === d.continues)) {
+    updateFavorites(ctx, (f) => {
+      for (const x of f.items.filter((y) => y.session === d.continues)) {
+        x.session = d.id;
+        x.sessions = [...new Set([...(x.sessions ?? []), d.id])];
+      }
+    });
+  }
   if (!d || d.status !== "idle" || d.prev !== "running") return;
   if (ctx.sessions.get(d.id)?.byPerson) return;
   // Most conversations aren't a favourite's: don't rewrite the file (and wake the page) for them
