@@ -1,6 +1,6 @@
 // A favourite can be a bookmark, a visual reference or a requested analysis.
 
-import { writeOutside } from "./_store";
+import { latestSession, writeOutside } from "./_store";
 import { favoritesHome as homePage, get as noteGet, pageForFavorite, remove as removePage, save as savePage } from "./notes";
 import { dropFavorite, FAV_STATUSES, favFolderOf, findFav, loadFavorites, updateFavorites, type FavFrom, type Favorite, type FavStatus } from "./_favorites";
 
@@ -202,7 +202,16 @@ export async function reveal(input: { id: string }, ctx: Ctx) {
 
 /** Its conversation, to carry on talking about it; a new one in its folder when it has none left. { id } → { session } */
 export async function chat(input: { id: string }, ctx: Ctx) {
-  const x = findFav(loadFavorites(ctx), input.id);
+  let x = findFav(loadFavorites(ctx), input.id);
+  // Switched to another agent while no event reached us (latestSession): open the new one
+  const next = x.session ? latestSession(ctx, x.session, { favorite: x.id }) : "";
+  if (next && next !== x.session)
+    x = updateFavorites(ctx, (f) => {
+      const y = findFav(f, x.id);
+      y.session = next;
+      y.sessions = [...new Set([...(y.sessions ?? []), next])];
+      return y;
+    });
   if (x.session && ctx.sessions.get(x.session)) return { session: x.session };
   const dir = favFolderOf(ctx, x).path;
   const s = await ctx.sessions.start({ cwd: dir, title: x.title, artifactsDir: dir, workspace: "none", tags: { favorite: x.id } });

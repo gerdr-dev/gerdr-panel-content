@@ -160,3 +160,18 @@ export const PROFILE_FIELDS: { key: keyof Profile; label: string; hint: string; 
   { key: "keywords", label: "常写的话题", hint: "关键词，逗号分隔" },
   { key: "avoid", label: "不写什么", hint: "不碰的话题、不能说的话", long: true },
 ];
+
+/**
+ * The conversation that now carries `id` on: the person may have switched it to another agent (its pane's menu), maybe
+ * more than once. onSession follows the switch as it happens; this is for an event that never came (Gerdr restarting,
+ * a dropped event stream), looked up among the conversations with `tags` (the switch carries them over).
+ */
+export function latestSession(ctx: Ctx, id: string, tags: Record<string, string>): string {
+  const all = ctx.sessions.list({ tags });
+  for (let i = 0; i < 8; i++) {
+    const next = all.find((s) => s.continues === id);
+    if (!next) break;
+    id = next.id;
+  }
+  return id;
+}

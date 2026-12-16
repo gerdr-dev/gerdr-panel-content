@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { favorite_add, favorite_update } from "../local/agent";
-import { analyze, get, onSession } from "../local/favorites";
+import { analyze, chat, get, onSession } from "../local/favorites";
 import { get as note } from "../local/notes";
 
 // Exercise the real favourites and page stores without creating files or agent sessions.
@@ -63,4 +63,13 @@ test("a switch of agents moves the favourite's conversation to the new one", asy
   const { id } = await analyze({ text: "https://example.org/switch" }, ctx);
   onSession({ event: { data: { id: "next", status: "idle", continues: "test" } } }, ctx);
   expect(get({ id }, ctx).session).toBe("next");
+});
+
+test("opening a favourite's chat follows a switch whose event never came", async () => {
+  const { ctx } = fixture();
+  const { id } = await analyze({ text: "https://example.org/missed" }, ctx);
+  const sessions = [{ id: "test" }, { id: "b", continues: "test" }, { id: "c", continues: "b" }];
+  Object.assign(ctx.sessions, { list: () => sessions, get: (sid: string) => sessions.find((s) => s.id === sid) });
+  expect((await chat({ id }, ctx)).session).toBe("c");
+  expect(get({ id }, ctx).session).toBe("c");
 });

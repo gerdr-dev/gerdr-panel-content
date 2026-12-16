@@ -13,6 +13,7 @@ import {
   newId,
   savePresets,
   STATUSES,
+  latestSession,
   updateContents,
   writeOutside,
   type Content,
@@ -181,7 +182,7 @@ function firstMessage(ctx: Ctx, c: Content, dir: string, note: string, source?: 
  */
 export async function handoff(input: { id: string; note: string; fresh?: boolean; agent?: string; source?: string }, ctx: Ctx) {
   if (!input.note?.trim()) throw new Error("写一句要 AI 做什么");
-  const c = find(loadContents(ctx), input.id);
+  const c = followSwitch(ctx, find(loadContents(ctx), input.id));
   const dir = await ensureFolder(ctx, c, `# ${c.title}\n`);
   const source = input.source ? find(loadContents(ctx), input.source) : undefined;
   let id = !input.fresh && c.session && ctx.sessions.get(c.session) ? c.session : "";
@@ -190,13 +191,25 @@ export async function handoff(input: { id: string; note: string; fresh?: boolean
   return { session: id };
 }
 
+/** c with its conversation moved on to the one that carries it on with another agent, if the switch was missed (latestSession). */
+function followSwitch(ctx: Ctx, c: Content): Content {
+  const next = c.session ? latestSession(ctx, c.session, { content: c.id }) : "";
+  if (!next || next === c.session) return c;
+  return updateContents(ctx, (f) => {
+    const x = find(f, c.id);
+    x.session = next;
+    x.sessions = [...new Set([...(x.sessions ?? []), next])];
+    return x;
+  });
+}
+
 /**
  * The content's conversation, opened (with nothing said) when it has none yet: { id } → { session }. The page shows it
  * in the panel agent's column whenever the content is open, so whatever the user types there is about this content.
  * What it works on comes from `instructions` (agent.ts) when the agent starts; positioning from content_info.
  */
 export async function chat(input: { id: string }, ctx: Ctx) {
-  const c = find(loadContents(ctx), input.id);
+  const c = followSwitch(ctx, find(loadContents(ctx), input.id));
   if (c.session && ctx.sessions.get(c.session)) return { session: c.session };
   const dir = await ensureFolder(ctx, c, `# ${c.title}\n`);
   return { session: await startFor(ctx, c, dir) };
