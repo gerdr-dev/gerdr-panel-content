@@ -42,8 +42,9 @@ function useConversations() {
   const rows = useCodeRows();
   const mine = useSessions((s) => s.tags?.panel === project) as Sess[];
   return useMemo(() => {
-    // A content's page is that content's row in Contents; a pane that belongs to a conversation goes with it
-    const panes = rows.filter((r) => r.kind !== "page" && !(r.kind !== "session" && r.owner));
+    // A content's page is that content's row in Contents; a pane that belongs to a conversation goes with it; one a
+    // piece on screen leads back to (inBlock: a Superagent task opened beside its list in a split) is that piece's
+    const panes = rows.filter((r) => r.kind !== "page" && !(r.kind !== "session" && r.owner) && !(r as { inBlock?: string }).inBlock);
     const inPane = new Set(panes.map((r) => r.session).filter(Boolean));
     const since = Date.now() - FRESH_DAYS * 86400_000;
     // Without a pane only what still needs the person: running, waiting, or (LooseChat) ended unread. A closed one
