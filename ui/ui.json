@@ -10,6 +10,9 @@
       "description": "你的所有内容，一页页像 Notion：作品、收藏、写法、我的定位和各种笔记",
       "descriptions": {
         "en": "All your content as pages, like Notion: works, how you write, notes"
+      },
+      "titles": {
+        "en": "Contents"
       }
     },
     {
@@ -18,6 +21,9 @@
       "description": "这个面板里和 AI 的对话",
       "descriptions": {
         "en": "Your conversations with this panel's AI"
+      },
+      "titles": {
+        "en": "Chats"
       }
     }
   ]
