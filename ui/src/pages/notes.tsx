@@ -28,8 +28,8 @@ export default function Notes() {
   const searching = !!q.trim();
 
   return (
-    <div className="h-full overflow-y-auto">
-      <div className="mx-auto w-full max-w-[860px] px-10 pt-10 pb-24 max-sm:px-4">
+    <div className="@container/notes h-full overflow-y-auto">
+      <div className="mx-auto w-full max-w-[860px] px-3 pt-4 pb-24 @sm/notes:px-5 @2xl/notes:px-10 @2xl/notes:pt-10">
         <div className="flex items-center gap-3">
           <h1 className="flex-1 text-[28px] font-bold">内容</h1>
           <button onClick={create} className="flex h-8 items-center gap-1 rounded-md bg-primary px-3 text-[13px] text-primary-foreground hover:opacity-90">

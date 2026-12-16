@@ -114,6 +114,15 @@
 }
 
 /* 笔记 (components/notes/NoteEditor.tsx): on top of Gerdr's own editor rules (.gerdr-editor, its editor.css) */
+/* Only the editor needs room for + / ⋮⋮, and only with a hovering pointer.
+   The handle sits 52px left of the text, even when a split is narrow. */
+@media (hover: hover) {
+  @container note (width < 42rem) {
+    .note-editor {
+      padding-left: 44px;
+    }
+  }
+}
 .note-editor .ProseMirror {
   font-size: 15px;
 }

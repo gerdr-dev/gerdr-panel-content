@@ -144,8 +144,8 @@ function NoteBody({ id }: { id: string }) {
       }}
     >
       <TopBar trail={trail} cur={cur} state={state} onOpen={(nid) => open(notePath(nid))} onHome={() => open("/notes")} onRemoved={() => (cur.parent ? open(notePath(cur.parent)) : open("/notes"))} />
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto w-full max-w-[860px] px-14 pt-10 pb-40 max-sm:px-6">
+      <div className="@container/note min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto w-full max-w-[860px] px-3 pt-2 pb-40 @sm/note:px-5 @sm/note:pt-5 @2xl/note:px-14 @2xl/note:pt-10">
           <Head cur={cur} onChange={change} onEnter={() => editorApi.current?.focusStart()} />
           {work && <WorkBar c={work} />}
           {fav && <FavBar x={fav} />}
@@ -213,7 +213,8 @@ function Head({ cur, onChange, onEnter }: { cur: NoteMeta; onChange: (p: Patch, 
   const title = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     const t = title.current;
-    if (!t) return;
+    // Native sizing also follows pane resizes. Keep the old fallback for older browsers.
+    if (!t || CSS.supports("field-sizing: content")) return;
     t.style.height = "0";
     t.style.height = `${t.scrollHeight}px`;
   }, [cur.title]);
@@ -255,7 +256,7 @@ function Head({ cur, onChange, onEnter }: { cur: NoteMeta; onChange: (p: Patch, 
             onEnter();
           }
         }}
-        className="w-full resize-none overflow-hidden bg-transparent text-[32px] leading-tight font-bold outline-none placeholder:text-muted-foreground/40"
+        className="field-sizing-content w-full resize-none overflow-hidden bg-transparent text-[24px] @sm/note:text-[28px] @2xl/note:text-[32px] leading-tight font-bold outline-none placeholder:text-muted-foreground/40"
       />
       <Props cur={cur} onChange={onChange} />
     </div>
@@ -296,7 +297,7 @@ function Props({ cur, onChange }: { cur: NoteMeta; onChange: (p: Patch, now?: bo
   };
   const row = (icon: React.ReactNode, label: string, body: React.ReactNode) => (
     <div className="flex min-h-8 items-center gap-2 text-[13px]">
-      <div className="flex w-24 shrink-0 items-center gap-1.5 text-muted-foreground">
+      <div className="flex w-14 shrink-0 items-center gap-1.5 text-muted-foreground @sm/note:w-24">
         {icon}
         {label}
       </div>
