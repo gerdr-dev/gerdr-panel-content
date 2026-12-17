@@ -2,6 +2,7 @@
 // copy, delete. Gerdr's own dropdown menu (@gerdr/chat/ui): its look, keyboard and open / close animation.
 
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { Copy, Link2, Plus, Trash2 } from "lucide-react";
 import { toast } from "@gerdr/core";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@gerdr/chat/ui/dropdown-menu";
@@ -51,10 +52,21 @@ export function PageMenu({
   };
   return (
     <DropdownMenu open={open} onOpenChange={change} modal={false}>
-      {/* Nothing to see: only where the menu hangs from */}
-      <DropdownMenuTrigger asChild>
-        <span aria-hidden className={at ? "pointer-events-none fixed size-0" : "pointer-events-none absolute top-full right-0 size-0"} style={at} />
-      </DropdownMenuTrigger>
+      {/* Nothing to see: only where the menu hangs from. A right click's point is in window coordinates, but a panel
+          can sit under a transformed ancestor, which makes `fixed` relative to that ancestor and put the menu far
+          from the cursor: that anchor hangs from document.body instead. */}
+      {at ? (
+        createPortal(
+          <DropdownMenuTrigger asChild>
+            <span aria-hidden className="pointer-events-none fixed size-0" style={at} />
+          </DropdownMenuTrigger>,
+          document.body,
+        )
+      ) : (
+        <DropdownMenuTrigger asChild>
+          <span aria-hidden className="pointer-events-none absolute top-full right-0 size-0" />
+        </DropdownMenuTrigger>
+      )}
       <DropdownMenuContent align={at ? "start" : "end"} className="w-44" onClick={(e) => e.stopPropagation()} onCloseAutoFocus={(e) => e.preventDefault()}>
         <DropdownMenuItem onSelect={async () => onOpen((await run<Note>("notes.save", { title: "", parent: id })).id)}>
           <Plus className="size-3.5" />
