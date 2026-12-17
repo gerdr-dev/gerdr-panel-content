@@ -1,15 +1,12 @@
-import { useEffect } from "react";
-import { useNavigate, useParams } from "react-router";
-import { useRun, type Content } from "../../lib/data";
+import { Navigate, useParams } from "react-router";
+import { useRun } from "../../lib/data";
+import { notePath } from "../../lib/notes";
 
-// A content is a page of the 内容 tree now (front matter `content: "c3"`, drawn by pages/n/[id].tsx with
-// components/notes/Work.tsx). /c/<id> stays as an address (links, notifications, older Gerdr lists) and goes on to it.
-export default function ContentPage() {
+// /c/<number>: the address works had before they were plain pages (2026-12-17). Panes left open on one, old links and
+// notifications still use it; it goes on to the page that has that folder.
+export default function OldAddress() {
   const { id = "" } = useParams();
-  const nav = useNavigate();
-  const { data: c, error } = useRun<Content>("contents.get", { id });
-  useEffect(() => {
-    if (c?.id === id && c.page) nav(`/n/${c.page}`, { replace: true });
-  }, [c, id, nav]);
-  return error ? <div className="p-6 text-[13px] text-bad">{error}</div> : null;
+  const { data, error } = useRun<{ id: string }>("work.find", { key: id });
+  if (error) return <div className="p-8 text-[13px] text-bad">{error}</div>;
+  return data ? <Navigate to={notePath(data.id)} replace /> : null;
 }

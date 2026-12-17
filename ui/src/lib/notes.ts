@@ -3,6 +3,19 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRun } from "./data";
 
+export type Preset = { id: string; label: string; note: string; mode: "here" | "new" };
+/** A page's box (local/_pages.ts says what each is). */
+export type InputSettings = {
+  button?: string;
+  placeholder?: string;
+  ask?: string;
+  agent?: string;
+  statuses?: string[];
+  showStatus?: boolean;
+  intake?: boolean;
+  presets?: Preset[];
+};
+
 export type NoteMeta = {
   id: string;
   title: string;
@@ -12,10 +25,14 @@ export type NoteMeta = {
   type?: string;
   tags?: string[];
   description?: string;
-  /** This page is a content (c3): its status, folder, conversation and publish records come from contents.get. */
-  content?: string;
-  favorite?: string;
-  kind?: "profile";
+  /** One of the statuses its collection offers (collectionOf). */
+  status?: string;
+  url?: string;
+  /** It has files and conversations (work.get). */
+  folder?: string;
+  /** AI reads it before working in this panel. */
+  read?: boolean;
+  input?: InputSettings;
   by?: "me" | "ai";
   created: number;
   updated: number;
@@ -101,6 +118,17 @@ export function ancestors(byId: Map<string, NoteMeta>, id: string): NoteMeta[] {
     p = p.parent ? byId.get(p.parent) : undefined;
   }
   return out;
+}
+
+/** The collection a page is in: the nearest page above it with a box, whose statuses are the page's. */
+export function collectionOf(byId: Map<string, NoteMeta>, id: string): NoteMeta | undefined {
+  return ancestors(byId, id).findLast((p) => p.input);
+}
+
+/** Not started, under way, finished: by a status's place among the ones offered. */
+export function statusTone(statuses: string[], s: string) {
+  const i = statuses.indexOf(s);
+  return i > 0 && i === statuses.length - 1 ? "text-ok" : i > 0 ? "text-warn" : "text-muted-foreground";
 }
 
 // ---- copying a page's link ----

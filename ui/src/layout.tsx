@@ -4,7 +4,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import clsx from "clsx";
 import { onShowSession, PhoneBar, usePhoneMenu } from "@gerdr/core";
 import { project, run, showSession } from "./lib/gerdr";
-import type { Content } from "./lib/data";
+import { notePath } from "./lib/notes";
 import { BoxWideProvider, useBoxWide, usePanelPane, useWide } from "./lib/place";
 import { canHostCode, CodeView } from "./lib/code";
 import { CodeHooks, Side } from "./components/Side";
@@ -14,7 +14,7 @@ import { AskHost } from "./components/ask";
 // Drawn outside its own screen (a composed panel's block, a split: usePanelPane) there is no menu and no list
 // column, and wide means the page's own box is: a block is a list's width, so it is the list alone, and what is picked
 // there opens in a pane on the right, the content without the list again beside it.
-// Only 内容 since 2026-12-14: 收藏 and 我的定位 are pages of its tree, 资料库 went (the person: 都可以不要了).
+// Only 内容 since 2026-12-14: everything is a page of its tree.
 const MENU = [{ to: "/", label: "内容", icon: FileText, end: true }];
 
 // Its own screen, where Gerdr can: Code of its own, the contents and the conversations as its list (components/Side.tsx),
@@ -52,14 +52,13 @@ function Paged({ where }: { where: ReturnType<typeof usePanelPane> }) {
 
 function Frame({ own }: { own: boolean }) {
   const nav = useNavigate();
-  // A content's conversation brought up from elsewhere (a notification, the inbox): open that content, its chat beside
+  // A page's conversation brought up from elsewhere (a notification, the inbox): open that page, its chat beside
   useEffect(() => {
     // Only its own screen answers: a page in a block or a pane isn't where its conversations go
     if (!own) return;
     return onShowSession(project, async (session) => {
-      const list = await run<Content[]>("contents.list").catch(() => []);
-      const c = list.find((x) => x.session === session || x.sessions?.includes(session));
-      if (c) nav(`/c/${c.id}`);
+      const page = await run<{ id: string } | null>("work.ofSession", { session }).catch(() => null);
+      if (page) nav(notePath(page.id));
       else showSession(session);
     });
   }, [nav, own]);

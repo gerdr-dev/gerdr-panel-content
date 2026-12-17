@@ -24,11 +24,11 @@ export function PageMenu({
   onOpen,
   onRemoved,
   at,
-  work,
+  folder,
 }: {
   id: string;
-  /** The page has a folder of its own (a content, a favourite): deleting it takes the folder too. */
-  work?: boolean;
+  /** The page has files: deleting it takes its folder too. */
+  folder?: boolean;
   onClose: () => void;
   onOpen: (id: string) => void;
   onRemoved: () => void;
@@ -43,7 +43,7 @@ export function PageMenu({
   const remove = async () => {
     const yes = await confirmDialog({
       title: "删掉这页？",
-      body: work ? "这页带着一个文件夹（稿子、图、视频、拆解）：文件夹和下面的页面也一起删，都会进系统废纸篓。" : "它下面的页面也一起删，都会进系统废纸篓。",
+      body: folder ? "这页带着一个文件夹：文件夹、下面的页面和它们的文件夹也一起删，都会进系统废纸篓。" : "它下面的页面和它们的文件夹也一起删，都会进系统废纸篓。",
       danger: true,
     });
     if (!yes) return;

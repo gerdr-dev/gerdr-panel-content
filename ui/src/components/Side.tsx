@@ -1,30 +1,26 @@
 import { useEffect, useMemo, useState } from "react";
-import { Bookmark, FileText, LayoutList, PenLine, Plus, Search, Sparkles } from "lucide-react";
+import { FileText, LayoutList, Plus, SquarePen } from "lucide-react";
 import clsx from "clsx";
 import * as core from "@gerdr/core";
 import { onShowSession, useSession, useSessions, useUnread } from "@gerdr/core";
 import { project, run } from "../lib/gerdr";
-import { STATUS_LABEL, STATUS_TONE, useRun, type Content } from "../lib/data";
 import { useOpenPanelPage } from "../lib/place";
 import { CodeRow, newCodeTab, Section, showInCodeView, Stack, useCodeDirs, useCodeNoun, useCodeOrder, useCodeOverview, useCodeRows, useCodeStart } from "../lib/code";
-import { NewContent } from "./NewContent";
-import { Dialog } from "./Dialog";
-import { FavAdd } from "./notes/Work";
+import { QuickAdd } from "./notes/Box";
 import { NoteTree } from "./notes/NoteTree";
 import { notePath, untitled, useNotes } from "../lib/notes";
-import { run as runFn } from "../lib/gerdr";
 
 // The panel's two lists, each a part of its own (ui.json "parts"), so a composed panel lays them out as the person
 // wants (2026-12-10: "新建一个看板，然后使用内容看板的组件（对话列表 + 文章列表）来组合成我想要的 ui 结构"):
-// - Contents: every content, one line each; a row opens its page in a pane on the right.
+// - ContentTree: every page, as a tree; a row opens it in a pane on the right.
 // - Chats: this panel's conversations, drawn as Code's rows. A conversation is a plain agent, as in Code (the person:
-//   "不要那么重，应该就和 code 模式一样，一个单薄的 agent 对话就行了"): it works in 内容/, where every content's folder is,
-//   and is told which content is open (the page's screen context), so one conversation can work on any of them.
+//   "不要那么重，应该就和 code 模式一样，一个单薄的 agent 对话就行了"): it works in 内容/, where the pages' folders are,
+//   and is told which page is open (the page's screen context), so one conversation can work on any of them.
 // The panel's own screen (layout.tsx) is Code with the two stacked as its list (Side).
 
 const FRESH_DAYS = 14;
 
-/** The folder every content's folder is in (~/Gerdr/<project>/内容): new conversations start there. */
+/** The folder the pages' folders are in (~/Gerdr/<project>/内容): new conversations start there. */
 let rootCache = "";
 function useRoot() {
   const [root, setRoot] = useState(rootCache);
@@ -42,7 +38,7 @@ function useConversations() {
   const rows = useCodeRows();
   const mine = useSessions((s) => s.tags?.panel === project) as Sess[];
   return useMemo(() => {
-    // A content's page is that content's row in Contents; a pane that belongs to a conversation goes with it; one a
+    // A page's pane is that page's row in the tree; a pane that belongs to a conversation goes with it; one a
     // piece on screen leads back to (inBlock: a Superagent task opened beside its list in a split) is that piece's
     const panes = rows.filter((r) => r.kind !== "page" && !(r.kind !== "session" && r.owner) && !(r as { inBlock?: string }).inBlock);
     const inPane = new Set(panes.map((r) => r.session).filter(Boolean));
@@ -97,31 +93,17 @@ function useNoteSearch() {
 }
 
 /**
- * The panel's own list in Code's frame: the contents on top, the conversations below. As Gerdr's blocks where it has
+ * The panel's own list in Code's frame: the pages on top, the conversations below. As Gerdr's blocks where it has
  * them: the line between them resizes them, each folds, and Gerdr keeps the heights (the person, 2026-12-10: 线条这个
  * 无法拖动高度了吗; it never could, it was a border); the +s sit on their headers. Half each on an older Gerdr.
  */
 export function Side() {
-  const [creating, setCreating] = useState(false);
-  const [keeping, setKeeping] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const boxes = useNotes().list.filter((n) => n.input);
   const start = useStartChat();
   const openPage = useOpenPanelPage();
-  const newNote = async () => openPage(notePath((await runFn<{ id: string }>("notes.save", { title: "" })).id));
-  const made = (c: Content & { session?: string }) => {
-    openPage(notePath(c.page));
-    if (c.session) showInCodeView(c.session, { beside: true });
-  };
-  const dialog = (
-    <>
-      {creating && <NewContent whole onClose={() => setCreating(false)} onMade={made} />}
-      {keeping && (
-        <Dialog title="添加收藏" onClose={() => setKeeping(false)} wide whole>
-          <FavAdd autoFocus onDone={() => setKeeping(false)} />
-          <p className="-mt-2 text-[12px] text-muted-foreground">只贴链接就能收藏。也可以写「记下雨夜的画风」或「拆解这段转场」。</p>
-        </Dialog>
-      )}
-    </>
-  );
+  const newNote = async () => openPage(notePath((await run<{ id: string }>("notes.save", { title: "" })).id));
+  const dialog = adding && <QuickAdd pages={boxes} onClose={() => setAdding(false)} />;
   if (!Stack || !Section)
     return (
       <div className="flex h-full min-h-0 flex-col">
@@ -140,12 +122,11 @@ export function Side() {
             <IconButton title="总览" onClick={() => openPage("/notes")}>
               <LayoutList className="size-3.5" />
             </IconButton>
-            <IconButton title="新作品（可以直接交给 AI 写）" onClick={() => setCreating(true)}>
-              <Sparkles className="size-3.5" />
-            </IconButton>
-            <IconButton title="添加收藏" onClick={() => setKeeping(true)}>
-              <Bookmark className="size-3.5" />
-            </IconButton>
+            {boxes.length > 0 && (
+              <IconButton title={`快速添加：${boxes.map(untitled).join("、")}`} onClick={() => setAdding(true)}>
+                <SquarePen className="size-3.5" />
+              </IconButton>
+            )}
             <AddButton title="新建一页" onClick={newNote} />
           </span>
         }
@@ -160,10 +141,7 @@ export function Side() {
   );
 }
 
-/**
- * The 内容 tree: every page (works, 收藏, 写法, 我的定位, notes). The person, 2026-12-14: 「我的所有内容也要放在这里面」,
- * then 收藏夹 / 资料库 / 我的定位 under it went too (收藏 and 我的定位 became pages, 资料库 had never held anything).
- */
+/** The 内容 tree: every page. The person, 2026-12-14: 「我的所有内容也要放在这里面」. */
 export function ContentTree({ className, flush }: { className?: string; flush?: boolean }) {
   return <NoteTree className={className} flush={flush} />;
 }
@@ -176,101 +154,6 @@ export function ContentTree({ className, flush }: { className?: string; flush?: 
 function useStartChat() {
   const root = useRoot();
   return () => newCodeTab(root ? { cwd: root } : undefined);
-}
-
-/**
- * Every content, one line each, newest change first; a row opens its page on the right. `titled`: a header of its own
- * (in a composed panel's block the block's header names it). The search row filters by name or number. `places`: the
- * shared pages under the list (with `titled` by default). `onCreating`: the + is on the block's header instead, which
- * opens the new-content box through `creating`. `flush`: no side margin of its own, in a frame that has one (see above Side's helpers).
- */
-export function Contents({
-  className,
-  titled,
-  places = titled,
-  creating: asked,
-  onCreating,
-  flush,
-}: {
-  className?: string;
-  titled?: boolean;
-  places?: boolean;
-  creating?: boolean;
-  onCreating?: (on: boolean) => void;
-  flush?: boolean;
-}) {
-  const open = useOpenPanelPage();
-  const [own, setOwn] = useState(false);
-  const creating = asked ?? own;
-  const setCreating = onCreating ?? setOwn;
-  const [q, setQ] = useState("");
-  const { data: contents, error } = useRun<Content[]>("contents.list");
-  // Which of our pages is in front: its row is lit
-  const front = useCodeRows().find((r) => r.kind === "page" && r.current)?.page?.path;
-  // Conversations started from a content (its 交给 AI) say which one: that row shows AI at work
-  const busy = useSessions((s) => !!s.tags?.content && (s.status === "running" || s.status === "waiting")) as Sess[];
-  const working = useMemo(() => new Set(busy.map((s) => s.tags!.content)), [busy]);
-  const s = q.trim().toLowerCase();
-  const list = (contents ?? []).filter((c) => !s || c.title.toLowerCase().includes(s) || c.id === s);
-  return (
-    <section className={clsx("flex flex-col", className)}>
-      {titled && <Head label="内容" onAdd={() => setCreating(true)} addTitle="新建内容" />}
-      {/* In the list's box, with the + at its end the row ends 4px in, to align with the block header */}
-      <div className={clsx("flex shrink-0 items-center gap-1 pt-1 pb-1", flush ? !titled && !onCreating && "pr-1" : "px-2")}>
-        <div className="relative min-w-0 flex-1">
-          <Search className="pointer-events-none absolute top-1/2 left-2 size-3 -translate-y-1/2 text-muted-foreground" />
-          <input
-            className="h-7 w-full rounded-md bg-muted/60 pr-2 pl-6 text-[12px] outline-none placeholder:text-muted-foreground/70 focus-visible:ring-2 focus-visible:ring-ring/40"
-            placeholder="搜名字或编号"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-          />
-        </div>
-        {!titled && !onCreating && <AddButton title="新建内容" onClick={() => setCreating(true)} />}
-      </div>
-      <div className={clsx("min-h-0 flex-1 overflow-y-auto pb-1", !flush && "px-2")}>
-        {error && <p className="px-2 py-2 text-[12px] text-bad">{error}</p>}
-        {contents && !contents.length && <p className="px-2 py-3 text-[12px] text-muted-foreground">还没有内容。点 + 新建一条，或者在对话里让 AI 写一篇。</p>}
-        {contents && contents.length > 0 && !list.length && <p className="px-2 py-3 text-[12px] text-muted-foreground">没有符合的内容</p>}
-        {list.map((c) => (
-          <button
-            key={c.id}
-            onClick={() => open(`/c/${c.id}`)}
-            className={clsx(
-              "flex h-7 w-full items-center gap-2 rounded-md px-1.5 text-left text-[13px] hover:bg-accent/60 max-md:h-10",
-              front === `/c/${c.id}` && "bg-accent hover:bg-accent",
-            )}
-          >
-            <span className="min-w-0 flex-1 truncate">{c.title}</span>
-            {working.has(c.id) ? (
-              <Sparkles className="size-3 shrink-0 animate-pulse text-brand" />
-            ) : (
-              c.fresh && <span className="size-1.5 shrink-0 rounded-full bg-brand" title="AI 做完了" />
-            )}
-            <span className={clsx("shrink-0 text-[11px]", STATUS_TONE[c.status])}>{STATUS_LABEL[c.status]}</span>
-          </button>
-        ))}
-      </div>
-      {/* The pages every content shares. In a composed panel they are parts of their own too, put where the person wants */}
-      {places && (
-        // Wrapping whole entries, never their names: in a narrow sidebar four in a row broke 收藏夹 onto two lines
-        <div className={clsx("flex shrink-0 flex-wrap gap-0.5 pb-1.5", !flush && "px-2")}>
-          <Place icon={<Bookmark />} label="收藏" on={front === "/favorites"} onClick={() => open("/favorites")} />
-          <Place icon={<PenLine />} label="写法" on={front === "/writing"} onClick={() => open("/writing")} />
-        </div>
-      )}
-      {creating && (
-        <NewContent
-          whole
-          onClose={() => setCreating(false)}
-          onMade={(c) => {
-            open(notePath(c.page));
-            if (c.session) showInCodeView(c.session, { beside: true });
-          }}
-        />
-      )}
-    </section>
-  );
 }
 
 /** A conversation without a pane: listed while running, waiting or unread (see useConversations). */
@@ -339,22 +222,6 @@ function AddButton({ title, onClick }: { title: string; onClick: () => void }) {
       className="flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground"
     >
       <Plus className="size-3.5" />
-    </button>
-  );
-}
-
-/** One of the pages every content shares (收藏, 写法): small, under the contents. */
-function Place({ icon, label, on, onClick }: { icon: React.ReactElement<{ className?: string }>; label: string; on: boolean; onClick: () => void }) {
-  return (
-    <button
-      onClick={onClick}
-      className={clsx(
-        "flex h-6 min-w-0 items-center gap-1 whitespace-nowrap rounded-md px-1.5 text-[11px] text-muted-foreground hover:bg-accent/60 hover:text-foreground [&_svg]:size-3 [&_svg]:shrink-0",
-        on && "bg-accent text-foreground",
-      )}
-    >
-      {icon}
-      <span className="truncate">{label}</span>
     </button>
   );
 }

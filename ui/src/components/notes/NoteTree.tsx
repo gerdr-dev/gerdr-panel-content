@@ -4,10 +4,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { ChevronRight, FileText, MoreHorizontal, Plus, Sparkles } from "lucide-react";
 import { useSessions } from "@gerdr/core";
-import { FAV_LABEL, FAV_TONE, STATUS_LABEL, STATUS_TONE, useRun, type Content, type Favorite } from "../../lib/data";
+import { useRun } from "../../lib/data";
 import clsx from "clsx";
 import { run } from "../../lib/gerdr";
-import { notePath, untitled, useNotes, type Note, type NoteMeta } from "../../lib/notes";
+import { collectionOf, notePath, statusTone, untitled, useNotes, type Note, type NoteMeta } from "../../lib/notes";
 import { useOpenPanelPage } from "../../lib/place";
 import { useCodeRows } from "../../lib/code";
 import { PageMenu } from "./PageMenu";
@@ -22,21 +22,20 @@ const loadOpen = (): Set<string> => {
   }
 };
 
-
 export function NoteTree({ className, flush }: { className?: string; flush?: boolean }) {
   const { kids, byId, loaded, list } = useNotes();
   const open = useOpenPanelPage();
   const [unfolded, setUnfolded] = useState(loadOpen);
   const front = useCodeRows().find((r) => r.kind === "page" && r.current)?.page?.path;
   const current = front?.startsWith("/n/") ? decodeURIComponent(front.slice(3)) : null;
-  // A page that is a content shows its status, AI at work on it, or that AI finished
-  const { data: contents } = useRun<Content[]>("contents.list");
-  const works = useMemo(() => new Map((contents ?? []).map((c) => [c.id, c])), [contents]);
-  const busy = useSessions((s) => !!s.tags?.content && (s.status === "running" || s.status === "waiting")) as { tags?: Record<string, string> }[];
-  const working = useMemo(() => new Set(busy.map((s) => s.tags!.content)), [busy]);
-  // A favourite says only what's worth a look: in progress, failed or unseen
-  const { data: favList } = useRun<Favorite[]>("favorites.list");
-  const favs = useMemo(() => new Map((favList ?? []).map((x) => [x.id, x])), [favList]);
+  // What AI is doing on a page, and its status where its collection shows it
+  const { data: runs } = useRun<Record<string, { session?: string; fresh?: boolean }>>("work.list");
+  const active = useSessions((s) => s.status === "running" || s.status === "waiting");
+  const busy = useMemo(() => new Set(active.map((s) => s.id)), [active]);
+  const statusOf = (n: NoteMeta) => {
+    const box = n.status ? collectionOf(byId, n.id)?.input : undefined;
+    return box?.showStatus ? { text: n.status!, tone: statusTone(box.statuses ?? [], n.status!) } : undefined;
+  };
 
   // The open page's parents unfold, so it can be seen in the tree
   useEffect(() => {
@@ -73,9 +72,9 @@ export function NoteTree({ className, flush }: { className?: string; flush?: boo
       <div key={n.id}>
         <Row
           n={n}
-          work={n.content ? works.get(n.content) : undefined}
-          working={!!n.content && working.has(n.content)}
-          fav={n.favorite ? favs.get(n.favorite) : undefined}
+          status={statusOf(n)}
+          working={busy.has(runs?.[n.id]?.session ?? "")}
+          fresh={!!runs?.[n.id]?.fresh}
           depth={depth}
           hasKids={!!kids.get(n.id)?.length}
           unfolded={unfolded.has(n.id)}
@@ -96,7 +95,7 @@ export function NoteTree({ className, flush }: { className?: string; flush?: boo
     <div className={clsx("overflow-y-auto pb-2", !flush && "px-2", className)}>
       {loaded && !list.length && (
         <button onClick={() => create()} className="w-full px-2 py-3 text-left text-[12px] text-muted-foreground hover:text-foreground">
-          还没有页面。点这里新建一页：作品、写法、拆解、运营、做视频的心得都放在这。
+          还没有页面。点这里新建一页，可以从空白写起，也可以选个模板。
         </button>
       )}
       {rows("", 0)}
@@ -106,9 +105,10 @@ export function NoteTree({ className, flush }: { className?: string; flush?: boo
 
 function Row(p: {
   n: NoteMeta;
-  work?: Content;
-  fav?: Favorite;
+  status?: { text: string; tone: string };
+  /** AI is on it now / finished something not looked at yet. */
   working: boolean;
+  fresh: boolean;
   depth: number;
   hasKids: boolean;
   unfolded: boolean;
@@ -121,7 +121,7 @@ function Row(p: {
   drag: ReturnType<ReturnType<typeof useTreeDrag>["rowProps"]>;
   onOpenPage: (id: string) => void;
 }) {
-  const showFav = p.fav && (p.fav.status === "analyzing" || p.fav.status === "failed" || p.fav.fresh);
+  const marked = p.working || p.fresh || !!p.status;
   const [menu, setMenu] = useState<{ left: number; top: number } | null>(null);
   return (
     <div
@@ -155,22 +155,13 @@ function Row(p: {
         )}
       </span>
       <span className={clsx("min-w-0 flex-1 truncate", !p.n.title && "text-muted-foreground")}>{untitled(p.n)}</span>
-      {p.work && (
+      {marked && (
         <span className={clsx("flex shrink-0 items-center gap-1.5", !menu && "group-hover/row:hidden")}>
-          {p.working ? <Sparkles className="size-3 animate-pulse text-brand" /> : p.work.fresh && <span className="size-1.5 rounded-full bg-brand" title="AI 做完了" />}
-          <span className={clsx("text-[11px]", STATUS_TONE[p.work.status])}>{STATUS_LABEL[p.work.status]}</span>
+          {p.working ? <Sparkles className="size-3 animate-pulse text-brand" /> : p.fresh && <span className="size-1.5 rounded-full bg-brand" title="AI 做完了" />}
+          {p.status && <span className={clsx("text-[11px]", p.status.tone)}>{p.status.text}</span>}
         </span>
       )}
-      {p.fav && showFav && (
-        <span className={clsx("flex shrink-0 items-center gap-1.5", !menu && "group-hover/row:hidden")}>
-          {p.fav.status === "done" || p.fav.status === "saved" ? (
-            <span className="size-1.5 rounded-full bg-brand" title="收藏有更新" />
-          ) : (
-            <span className={clsx("text-[11px]", FAV_TONE[p.fav.status], p.fav.status === "analyzing" && "animate-pulse")}>{FAV_LABEL[p.fav.status]}</span>
-          )}
-        </span>
-      )}
-      <span className={clsx("shrink-0 items-center", menu ? "flex" : p.work || showFav ? "hidden group-hover/row:flex" : "flex invisible group-hover/row:visible")}>
+      <span className={clsx("shrink-0 items-center", menu ? "flex" : marked ? "hidden group-hover/row:flex" : "flex invisible group-hover/row:visible")}>
         <button title="更多" onClick={(e) => {
             e.stopPropagation();
             const r = e.currentTarget.getBoundingClientRect();
@@ -182,7 +173,7 @@ function Row(p: {
           <Plus className="size-3.5" />
         </button>
       </span>
-      {menu && <PageMenu id={p.n.id} work={!!(p.n.content || p.n.favorite)} at={menu} onClose={() => setMenu(null)} onOpen={p.onOpenPage} onRemoved={() => {}} />}
+      {menu && <PageMenu id={p.n.id} folder={!!p.n.folder} at={menu} onClose={() => setMenu(null)} onOpen={p.onOpenPage} onRemoved={() => {}} />}
     </div>
   );
 }

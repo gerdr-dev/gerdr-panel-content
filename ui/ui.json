@@ -7,9 +7,9 @@
     {
       "path": "/",
       "title": "目录",
-      "description": "你的所有内容，一页页像 Notion：作品、收藏、写法、我的定位和各种笔记",
+      "description": "你的所有内容，一页页像 Notion",
       "descriptions": {
-        "en": "All your content as pages, like Notion: works, how you write, notes"
+        "en": "All your content as pages, like Notion"
       },
       "titles": {
         "en": "Contents"

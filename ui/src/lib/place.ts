@@ -23,12 +23,6 @@ export function useOpenPanelPage() {
   return (path: string) => (open ? open(path) : nav(path));
 }
 
-/** Open content `id`: its page in the 内容 tree (useOpenPanelPage). */
-export function useOpenContent() {
-  const open = useOpenPanelPage();
-  return (id: string) => open(`/c/${id}`); // /c/<id> goes on to the page (pages/c/[id].tsx)
-}
-
 /** layout.tsx: how wide the page's own box is, when it isn't the whole screen (null: it is, the window decides). */
 const BoxWide = createContext<boolean | null>(null);
 export const BoxWideProvider = BoxWide.Provider;

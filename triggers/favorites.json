@@ -1,1 +1,0 @@
-{ "on": "gerdr/session.*", "fn": "favorites.onSession", "name": "收藏整理完后标出更新" }

@@ -1,37 +1,39 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Plus, Sparkles, X } from "lucide-react";
 import clsx from "clsx";
 import { toast } from "@gerdr/core";
 import { useNavigate } from "react-router";
 import { run } from "../lib/gerdr";
-import type { Content, Preset } from "../lib/data";
+import { useRun } from "../lib/data";
+import { NOTES_DIR, notePath, type Preset } from "../lib/notes";
 import { Button } from "./Button";
 import { Dialog, inputCls } from "./Dialog";
 import { promptDialog } from "./ask";
 
 /**
- * 交给 AI: a request (written, or a saved preset) for this content. "在这条上做" goes to its conversation (a new one
- * when it has none, or when asked); "另写一篇" makes a new content from this one. Presets are the user's: kept in
- * user/data/presets.json, added and removed here.
+ * 交给 AI: a request (written, or a saved preset) for this page. "在这页上做" goes to its conversation (a new one when
+ * it has none, or when asked); "另写一篇" makes another page from it. Presets are kept on the collection the page is in
+ * (its box's settings), added and removed here; a page in none has no presets.
  */
-export function Handoff({ content, onClose, onSent }: { content: Content; onClose: () => void; onSent: (session: string) => void }) {
-  const [presets, setPresets] = useState<Preset[]>([]);
+export function Handoff({ id, session, onClose, onSent }: { id: string; session?: string; onClose: () => void; onSent: (session: string) => void }) {
+  const { data, reload } = useRun<{ presets: Preset[]; home?: string }>("work.presets", { id }, NOTES_DIR);
+  const presets = data?.presets ?? [];
   const [note, setNote] = useState("");
   const [mode, setMode] = useState<"here" | "new">("here");
   const [fresh, setFresh] = useState(false);
   const [busy, setBusy] = useState(false);
   const nav = useNavigate();
-  useEffect(() => void run<Preset[]>("contents.presets").then(setPresets, () => {}), []);
-  const savePresets = (list: Preset[]) => run<Preset[]>("contents.savePresetList", { presets: list }).then(setPresets, (e) => toast.error(e.message));
+  const savePresets = (list: Preset[]) => run("work.savePresets", { id, presets: list }).then(reload, (e) => toast.error(e.message));
   const send = async () => {
     setBusy(true);
     try {
       if (mode === "new") {
-        const c = await run<Content & { session: string }>("contents.derive", { id: content.id, note });
+        const c = await run<{ id: string; session: string }>("work.derive", { id, note });
         onClose();
-        nav(`/n/${c.page}`);
+        nav(notePath(c.id));
+        onSent(c.session);
       } else {
-        const r = await run<{ session: string }>("contents.handoff", { id: content.id, note, fresh });
+        const r = await run<{ session: string }>("work.handoff", { id, note, fresh });
         onSent(r.session);
         onClose();
       }
@@ -81,23 +83,24 @@ export function Handoff({ content, onClose, onSent }: { content: Content; onClos
               onClick={() => setMode(m)}
               className={clsx("rounded-md px-2.5 py-1", mode === m ? "bg-background font-medium shadow-sm" : "text-muted-foreground")}
             >
-              {m === "here" ? "在这条上做" : "另写一篇"}
+              {m === "here" ? "在这页上做" : "另写一篇"}
             </button>
           ))}
         </div>
-        {mode === "here" && content.session && (
+        {mode === "here" && session && (
           <label className="flex items-center gap-1.5 text-muted-foreground">
             <input type="checkbox" checked={fresh} onChange={(e) => setFresh(e.target.checked)} /> 开一段新对话
           </label>
         )}
         <span className="text-muted-foreground">
-          {mode === "new" ? "新建一条内容，照这条另写，原内容不动" : content.session && !fresh ? "接着这条内容原来的对话说" : "AI 在这条内容的文件夹里做"}
+          {mode === "new" ? "新建一页，照这页另写，原来的不动" : session && !fresh ? "接着这页原来的对话说" : "AI 在这页的文件夹里做"}
         </span>
       </div>
       <div className="mt-4 flex items-center justify-between gap-2">
         <button
           className="flex items-center gap-1 text-[12px] text-muted-foreground hover:text-foreground disabled:opacity-40"
-          disabled={!note.trim()}
+          disabled={!note.trim() || !data?.home}
+          title={data && !data.home ? "这页不在带输入框的页面下面，没有地方存预设" : undefined}
           onClick={async () => {
             const label = await promptDialog({ title: "存成预设", body: "以后一点就能用这段要求。", value: note.trim().slice(0, 12), placeholder: "预设叫什么" });
             if (label) savePresets([...presets, { id: "", label, note: note.trim(), mode }]);

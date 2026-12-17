@@ -5,12 +5,12 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router";
-import { ChevronRight, NotebookPen, FileText, MoreHorizontal, Plus, Smile, Tag, AlignLeft, Shapes, X } from "lucide-react";
+import { ChevronRight, ExternalLink, NotebookPen, FileText, Link as LinkIcon, MoreHorizontal, Plus, Settings2, Smile, Tag, AlignLeft, Shapes, X } from "lucide-react";
 import clsx from "clsx";
 import { toast } from "@gerdr/core";
 import { run } from "../../lib/gerdr";
 import { ago, useRun } from "../../lib/data";
-import { markOpened, NOTES_DIR, notePath, untitled, useNotes, type Note, type NoteMeta } from "../../lib/notes";
+import { ancestors, collectionOf, markOpened, NOTES_DIR, notePath, untitled, useNotes, type InputSettings, type Note, type NoteMeta } from "../../lib/notes";
 import { useOpenPanelPage } from "../../lib/place";
 import { usePageTitle } from "../../lib/code";
 import NoteEditor, { type NoteEditorApi } from "../../components/notes/NoteEditor";
@@ -18,11 +18,13 @@ import { useTreeDrag } from "../../components/notes/treeDrag";
 import { PageMenu } from "../../components/notes/PageMenu";
 import { Popover, PopoverContent, PopoverTrigger } from "@gerdr/chat/ui/popover";
 import { Combo } from "../../components/notes/Combo";
-import { FavAdd, FavBar, FavFiles, useFav, useWork, WorkBar, WorkFiles } from "../../components/notes/Work";
+import { Box } from "../../components/notes/Box";
+import { Settings } from "../../components/notes/Settings";
+import { OnScreen, useWork, WorkBar, WorkFiles } from "../../components/notes/Work";
 
 const EMOJI = "📝 📒 📕 📗 📘 📙 📄 📌 📎 💡 🧠 🎯 🚀 🔥 ⭐ ✅ 🧩 🛠️ ⚙️ 🎨 🎬 🎮 🎵 📷 📈 📊 💬 ✍️ 🗂️ 🗒️ 🧪 🌱 🌍 🏠 💼 🧭 🔍 ❤️ 😀 🤖 🦊 🐱 🍀 ☕ 🌙 ⚡ 🔖 🏷️".split(" ");
 
-type Patch = Partial<Pick<NoteMeta, "title" | "icon" | "type" | "tags" | "description">> & { body?: string };
+type Patch = Partial<Pick<NoteMeta, "title" | "icon" | "type" | "tags" | "description" | "status" | "url" | "read">> & { body?: string; folder?: boolean; input?: InputSettings | null };
 
 export default function NotePage() {
   const { id = "" } = useParams();
@@ -37,8 +39,7 @@ function NoteBody({ id }: { id: string }) {
   // known is updated used to remount TipTap under the keyboard. Resume only once the whole queue drains.
   const { data: note, error } = useRun<Note>("notes.get", { id }, NOTES_DIR, state !== "saved");
   const open = useOpenPanelPage();
-  const work = useWork(note?.id === id ? note.content : undefined);
-  const fav = useFav(note?.id === id ? note.favorite : undefined);
+  const work = useWork(note?.id === id && note.folder ? id : undefined);
 
   // What this page last loaded or saved: a load that differs from it came from elsewhere
   const known = useRef<{ body: string; etag: string } | null>(null);
@@ -112,24 +113,18 @@ function NoteBody({ id }: { id: string }) {
     return { id: n.id, title: "未命名" };
   }, [flush, id]);
 
-  const cur: NoteMeta | undefined = note && note.id === id ? ({ ...note, ...meta } as NoteMeta) : undefined;
+  const cur: NoteMeta | undefined = note && note.id === id ? ({ ...note, ...meta, folder: meta.folder === undefined ? note.folder : meta.folder ? note.folder || id : undefined } as NoteMeta) : undefined;
   // From the page list when the page itself isn't loaded yet: the pane's title is right on the first frame
   const named = cur ?? notes.byId.get(id);
   usePageTitle(named ? `${named.icon ? `${named.icon} ` : ""}${untitled(named)}` : undefined);
   const kids = notes.kids.get(id) ?? [];
-  const trail = useMemo(() => {
-    const out: NoteMeta[] = [];
-    let p = cur?.parent ? notes.byId.get(cur.parent) : undefined;
-    for (let i = 0; p && i < 30; i++) {
-      out.unshift(p);
-      p = p.parent ? notes.byId.get(p.parent) : undefined;
-    }
-    return out;
-  }, [cur?.parent, notes.byId]);
+  const trail = useMemo(() => ancestors(notes.byId, id), [id, notes.byId]);
 
   if (error && (!note || error.includes("没有这篇"))) return <div className="p-8 text-[13px] text-bad">{error.includes("没有这篇") ? "这页不在了（可能被删了）。" : error}</div>;
   // Nothing while the first load is on its way (a few ms: a text there only blinked); a page seen before draws at once
   if (!note || !cur || !shown) return null;
+  // Nothing in it yet: it can start from a template
+  const blank = !cur.title && !note.body.trim() && !meta.body?.trim() && !kids.length && !cur.input && !cur.folder && !cur.read;
 
   return (
     // ⌘S is ours here (Gerdr's is "stash the composer's message", data-own-keys leaves it to us): save now
@@ -143,13 +138,14 @@ function NoteBody({ id }: { id: string }) {
         }
       }}
     >
-      <TopBar trail={trail} cur={cur} state={state} onOpen={(nid) => open(notePath(nid))} onHome={() => open("/notes")} onRemoved={() => (cur.parent ? open(notePath(cur.parent)) : open("/notes"))} />
+      <OnScreen n={cur} work={work} />
+      <TopBar trail={trail} cur={cur} state={state} onChange={change} onOpen={(nid) => open(notePath(nid))} onHome={() => open("/notes")} onRemoved={() => (cur.parent ? open(notePath(cur.parent)) : open("/notes"))} />
       <div className="@container/note min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto w-full max-w-[860px] px-3 pt-2 pb-40 @sm/note:px-5 @sm/note:pt-5 @2xl/note:px-14 @2xl/note:pt-10">
           <Head cur={cur} onChange={change} onEnter={() => editorApi.current?.focusStart()} />
-          {work && <WorkBar c={work} />}
-          {fav && <FavBar x={fav} />}
-          {kids.some((k) => k.favorite) && <FavAdd />}
+          {blank && <Templates id={id} />}
+          {(work || cur.status) && <WorkBar n={cur} work={work} statuses={collectionOf(notes.byId, id)?.input?.statuses ?? []} onStatus={(s) => change({ status: s }, true)} />}
+          {cur.input && <Box n={cur} />}
           <NoteEditor
             key={shown.etag}
             path={note.path}
@@ -162,16 +158,16 @@ function NoteBody({ id }: { id: string }) {
             onReady={(api) => (editorApi.current = api)}
           />
           <Children kids={kids} tree={notes} onOpen={(nid) => open(notePath(nid))} onAdd={async () => open(notePath((await subpage()).id))} />
-          {work && <WorkFiles c={work} />}
-          {fav && <FavFiles x={fav} />}
+          {work && <WorkFiles work={work} />}
         </div>
       </div>
     </div>
   );
 }
 
-function TopBar({ trail, cur, state, onOpen, onHome, onRemoved }: { trail: NoteMeta[]; cur: NoteMeta; state: string; onOpen: (id: string) => void; onHome: () => void; onRemoved: () => void }) {
+function TopBar({ trail, cur, state, onChange, onOpen, onHome, onRemoved }: { trail: NoteMeta[]; cur: NoteMeta; state: string; onChange: (p: Patch, now?: boolean) => void; onOpen: (id: string) => void; onHome: () => void; onRemoved: () => void }) {
   const [menu, setMenu] = useState(false);
+  const [settings, setSettings] = useState(false);
   return (
     <div className="flex h-10 shrink-0 items-center gap-1 px-3 text-[13px]">
       <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-hidden">
@@ -198,11 +194,15 @@ function TopBar({ trail, cur, state, onOpen, onHome, onRemoved }: { trail: NoteM
       <span className={clsx("shrink-0 whitespace-nowrap text-right text-[11px] text-muted-foreground", cur.by === "ai" ? "w-[11.5em]" : "w-[7em]")}>
         {state === "saved" ? `${cur.by === "ai" ? "AI 写的 · " : ""}${ago(cur.updated)}改过` : state === "saving" ? "保存中…" : "未保存"}
       </span>
+      <button onClick={() => setSettings(true)} title="页面设置" aria-label="页面设置" className="flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent">
+        <Settings2 className="size-4" />
+      </button>
+      {settings && <Settings cur={cur} onChange={onChange} onClose={() => setSettings(false)} />}
       <div className="relative">
         <button onClick={() => setMenu((m) => !m)} className="flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent">
           <MoreHorizontal className="size-4" />
         </button>
-        {menu && <PageMenu id={cur.id} work={!!(cur.content || cur.favorite)} onClose={() => setMenu(false)} onOpen={onOpen} onRemoved={onRemoved} />}
+        {menu && <PageMenu id={cur.id} folder={!!cur.folder} onClose={() => setMenu(false)} onOpen={onOpen} onRemoved={onRemoved} />}
       </div>
     </div>
   );
@@ -263,6 +263,27 @@ function Head({ cur, onChange, onEnter }: { cur: NoteMeta; onChange: (p: Patch, 
   );
 }
 
+/** What a new page can start from (templates/*.md). Gone once something is written. */
+function Templates({ id }: { id: string }) {
+  const { data } = useRun<NoteMeta[]>("notes.templates", undefined, "templates");
+  if (!data?.length) return null;
+  return (
+    <div className="mb-5 flex flex-wrap items-center gap-1.5 text-[12px] text-muted-foreground">
+      从模板开始
+      {data.map((t) => (
+        <button
+          key={t.id}
+          title={t.description}
+          onClick={() => run("notes.applyTemplate", { id, template: t.id }).catch((e) => toast.error(e.message))}
+          className="rounded-md border px-2 py-1 text-foreground hover:bg-accent"
+        >
+          {t.icon} {t.title}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** The icons to pick from, in Gerdr's popover (Head). */
 function EmojiPicker({ onPick }: { onPick: (e: string | null) => void }) {
   const [own, setOwn] = useState("");
@@ -312,7 +333,7 @@ function Props({ cur, onChange }: { cur: NoteMeta; onChange: (p: Patch, now?: bo
         <div className="w-full max-w-72">
           <Combo
             value={cur.type ?? ""}
-            placeholder="写法 / 拆解 / 运营 / 视频 / 灵感…"
+            placeholder="随便起，用来筛选和搜索"
             options={vocab?.types ?? []}
             onChange={(v) => onChange({ type: v })}
             onPick={(v) => onChange({ type: v }, true)}
@@ -348,6 +369,24 @@ function Props({ cur, onChange }: { cur: NoteMeta; onChange: (p: Patch, now?: bo
           />
         </>,
       )}
+      {(cur.folder || cur.url) &&
+        row(
+          <LinkIcon className="size-3.5" />,
+          "链接",
+          <>
+            <input
+              value={cur.url ?? ""}
+              placeholder="原作或相关的网页"
+              onChange={(e) => onChange({ url: e.target.value })}
+              className="h-7 min-w-0 flex-1 rounded-md bg-transparent px-1.5 outline-none placeholder:text-muted-foreground/50 hover:bg-accent/60 focus:bg-accent/60"
+            />
+            {/^https?:\/\//.test(cur.url ?? "") && (
+              <button onClick={() => window.open(cur.url, "_blank")} title="打开" aria-label="打开链接" className="flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent">
+                <ExternalLink className="size-3.5" />
+              </button>
+            )}
+          </>,
+        )}
       {row(
         <AlignLeft className="size-3.5" />,
         "描述",
@@ -399,7 +438,7 @@ function Children({ kids, tree, onOpen, onAdd }: { kids: NoteMeta[]; tree: Retur
           {k.description && <span className="min-w-0 flex-1 truncate text-[12px] text-muted-foreground">{k.description}</span>}
         </button>
       ))}
-      {menu && <PageMenu id={menu.n.id} work={!!(menu.n.content || menu.n.favorite)} at={{ left: menu.left, top: menu.top }} onClose={() => setMenu(null)} onOpen={onOpen} onRemoved={() => {}} />}
+      {menu && <PageMenu id={menu.n.id} folder={!!menu.n.folder} at={{ left: menu.left, top: menu.top }} onClose={() => setMenu(null)} onOpen={onOpen} onRemoved={() => {}} />}
     </div>
   );
 }

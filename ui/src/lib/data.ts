@@ -1,30 +1,8 @@
-// Types and small hooks over the panel's local functions (local/contents.ts …). Pages only draw.
+// Small hooks over the panel's local functions (local/notes.ts, local/work.ts). Pages only draw.
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePanelChange } from "@gerdr/core";
 import { run } from "./gerdr";
-
-export type Status = "draft" | "ready" | "published";
-export const STATUS_LABEL: Record<Status, string> = { draft: "草稿", ready: "待发", published: "已发" };
-export const STATUS_TONE: Record<Status, string> = { draft: "text-muted-foreground", ready: "text-warn", published: "text-ok" };
-
-export type Post = { id: string; platform: string; url?: string; title?: string; note?: string; at: number };
-export type Content = {
-  id: string;
-  title: string;
-  status: Status;
-  source?: string;
-  session?: string;
-  sessions?: string[];
-  fresh?: boolean;
-  posts?: Post[];
-  createdAt: number;
-  updatedAt: number;
-  folder: string;
-  /** Its page in the 内容 tree (n19). */
-  page: string;
-};
-export type Preset = { id: string; label: string; note: string; mode: "here" | "new" };
 
 // The last result of each call (function + input), for this page's life: a page opened again (another note, back to
 // one) draws what it had at once instead of a loading state, and the fresh result replaces it a moment later
@@ -75,23 +53,3 @@ export function ago(ms: number) {
   const d = new Date(ms);
   return `${d.getMonth() + 1}月${d.getDate()}日`;
 }
-
-export type FavStatus = "saved" | "analyzing" | "done" | "failed";
-export const FAV_LABEL: Record<FavStatus, string> = { saved: "已收藏", analyzing: "整理中", done: "已拆解", failed: "整理未完成" };
-export const FAV_TONE: Record<FavStatus, string> = { saved: "text-muted-foreground", analyzing: "text-brand", done: "text-ok", failed: "text-bad" };
-export type Favorite = {
-  id: string;
-  title: string;
-  url?: string;
-  text: string;
-  status: FavStatus;
-  summary?: string;
-  tags?: string[];
-  session?: string;
-  sessions?: string[];
-  fresh?: boolean;
-  from?: { panel?: string; session?: string; task?: string; label?: string };
-  createdAt: number;
-  updatedAt: number;
-  folder: string;
-};

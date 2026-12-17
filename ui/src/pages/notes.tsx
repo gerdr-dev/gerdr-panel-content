@@ -167,7 +167,7 @@ function Dir({ kids, byId, onOpen }: { kids: Map<string, NoteMeta[]>; byId: Map<
   return (
     <div>
       {level("")}
-      {menu && <PageMenu id={menu.n.id} work={!!(menu.n.content || menu.n.favorite)} at={{ left: menu.left, top: menu.top }} onClose={() => setMenu(null)} onOpen={onOpen} onRemoved={() => {}} />}
+      {menu && <PageMenu id={menu.n.id} folder={!!menu.n.folder} at={{ left: menu.left, top: menu.top }} onClose={() => setMenu(null)} onOpen={onOpen} onRemoved={() => {}} />}
     </div>
   );
 }

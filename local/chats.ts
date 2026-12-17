@@ -1,17 +1,9 @@
 // The panel's conversations: plain agents, as in Code (the person, 2026-12-10: "一个单薄的 agent 对话就行了"), listed under
-// the contents (ui components/Side.tsx). Each works in 内容/, where every content's folder is, so one conversation can
-// write a new content, change one, or several at once; which one the person means comes with what they say (the page's
-// screen context: the content open beside it). The content tools and the content-studio skill come with every
-// conversation of this panel.
+// the pages (ui components/Side.tsx). Each works in 内容/, where the pages' folders are, so one conversation can make a
+// new one, change one, or several at once; which one the person means comes with what they say (the page's screen
+// context: the page open beside it). The page tools and the panel's skills come with every conversation of this panel.
 
-import { contentsRoot } from "./_store";
-
-async function ensureRoot(ctx: Ctx) {
-  const dir = contentsRoot(ctx);
-  const r = await ctx.exec("mkdir", ["-p", dir]);
-  if (r.code !== 0) throw new Error(`建不了 ${dir}：${r.stderr.trim()}`);
-  return dir;
-}
+import { ensureRoot } from "./_runs";
 
 /** Where new conversations start: { path } of 内容/ (made if missing). */
 export async function root(_: unknown, ctx: Ctx) {
