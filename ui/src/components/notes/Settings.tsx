@@ -3,6 +3,7 @@
 
 import { useRef, useState } from "react";
 import clsx from "clsx";
+import { AutoTextarea } from "../AutoTextarea";
 import { Dialog, inputCls } from "../Dialog";
 import { useRun } from "../../lib/data";
 import type { InputSettings, NoteMeta } from "../../lib/notes";
@@ -43,8 +44,8 @@ function BoxSettings({ v, onChange }: { v: InputSettings; onChange: (p: Partial<
         <input className={inputCls} value={v.placeholder ?? ""} placeholder="写一句，或者贴一个链接" onChange={(e) => onChange({ placeholder: e.target.value })} />
       </Field>
       <Field label="要 AI 做什么" hint="留空就只建页，不交给 AI">
-        <textarea
-          className={clsx(inputCls, "field-sizing-content max-h-48 min-h-20 resize-none leading-5")}
+        <AutoTextarea
+          className={clsx(inputCls, "max-h-48 min-h-20 leading-5")}
           value={v.ask ?? ""}
           placeholder="比如：读链接里的文章，写三句话的摘要，加上标签"
           onChange={(e) => onChange({ ask: e.target.value })}

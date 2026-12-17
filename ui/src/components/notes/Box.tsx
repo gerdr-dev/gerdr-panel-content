@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Sparkles } from "lucide-react";
 import clsx from "clsx";
 import { toast } from "@gerdr/core";
+import { AutoTextarea } from "../AutoTextarea";
 import { Button } from "../Button";
 import { Dialog } from "../Dialog";
 import { run } from "../../lib/gerdr";
@@ -35,30 +36,38 @@ export function Box({ n, onDone, autoFocus, rows = 1 }: { n: NoteMeta; onDone?: 
     }
   };
   return (
-    <div className="mb-5 flex flex-wrap items-end justify-end gap-2">
-      <textarea
-        autoFocus={autoFocus}
-        className="field-sizing-content max-h-60 min-h-[36px] min-w-48 flex-1 resize-none rounded-md border bg-background px-2 py-1.5 text-[13px] outline-none placeholder:text-muted-foreground/70 focus:border-ring"
-        rows={Math.max(rows, text.includes("\n") ? 3 : 1)}
-        placeholder={n.input?.placeholder || "写一句，或者贴一个链接"}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-            e.preventDefault();
-            void submit(asks);
-          }
-        }}
-      />
-      {asks && (
-        <Button variant="ghost" disabled={!text.trim() || !!busy} onClick={() => submit(false)} title="只建一页，先不交给 AI">
-          只建页
-        </Button>
-      )}
-      <Button disabled={!text.trim() || !!busy} onClick={() => submit(asks)}>
-        {asks && <Sparkles className="size-3.5" />}
-        {busy ? "提交中…" : n.input?.button || "添加"}
-      </Button>
+    // Narrow (a phone, a thin pane): the field has the whole width and a few lines to start with, the buttons go under it
+    <div className="@container/box mb-5">
+      <div className="flex flex-col gap-2 @lg/box:flex-row @lg/box:items-end">
+        <AutoTextarea
+          autoFocus={autoFocus}
+          rows={rows}
+          className={clsx(
+            "max-h-[40vh] min-h-24 w-full min-w-0 rounded-md border bg-background px-3 py-2 text-[16px] leading-6 outline-none placeholder:text-muted-foreground/70 focus:border-ring @lg/box:max-h-60 @lg/box:flex-1 @lg/box:px-2 @lg/box:py-1.5 @lg/box:text-[13px] @lg/box:leading-5",
+            rows > 1 ? "@lg/box:min-h-20" : "@lg/box:min-h-[34px]",
+          )}
+          placeholder={n.input?.placeholder || "写一句，或者贴一个链接"}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              void submit(asks);
+            }
+          }}
+        />
+        <div className="flex shrink-0 justify-end gap-2">
+          {asks && (
+            <Button variant="ghost" className="max-md:h-10" disabled={!text.trim() || !!busy} onClick={() => submit(false)} title="只建一页，先不交给 AI">
+              只建页
+            </Button>
+          )}
+          <Button className="max-md:h-10" disabled={!text.trim() || !!busy} onClick={() => submit(asks)}>
+            {asks && <Sparkles className="size-3.5" />}
+            {busy ? "提交中…" : n.input?.button || "添加"}
+          </Button>
+        </div>
+      </div>
     </div>
   );
 }
