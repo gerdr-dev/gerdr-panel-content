@@ -5,14 +5,14 @@
 
 import { ensureRoot } from "./_runs";
 
-/** Where new conversations start: { path } of content/ (made if missing). */
+/** Where new conversations start: { path } of its folder, ~/Gerdr/<project>/<install> (made if missing). */
 export async function root(_: unknown, ctx: Ctx) {
   return { path: await ensureRoot(ctx) };
 }
 
 /**
  * A new conversation, from Code's new-conversation page or ⌘T while the panel shows (core useCodeStart): in the folder
- * picked there (content/ by default), with the agent and mode picked; a fork or "carry on in a new one" with continueFrom.
+ * picked there (its folder by default), with the agent and mode picked; a fork or "carry on in a new one" with continueFrom.
  * → { session }
  */
 export async function start(
