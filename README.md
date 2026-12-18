@@ -32,7 +32,7 @@
 
 ## 对话
 
-对话就是普通的 agent，跟 Code 里一样，工作目录是 `~/Gerdr/<项目>/content/`（早先建过 `内容/` 的照旧用它），所以一段对话能新写一条、改一条、几条一起改。用户发话时开着哪页，Gerdr 会一起告诉它（「正在看」）。每段对话开始时 AI 知道：哪些页必读、哪些页带输入框（新东西放哪）、自己是为哪页开的（`local/agent.ts` 的 `instructions`）。
+对话就是普通的 agent，跟 Code 里一样，工作目录是 `~/Gerdr/<项目>/<安装名>/`（目录市场装的是 `content/`，早先建过 `内容/` 的照旧用它；同一个项目装两份各用各的），所以一段对话能新写一条、改一条、几条一起改。用户发话时开着哪页，Gerdr 会一起告诉它（「正在看」）。每段对话开始时 AI 知道：哪些页必读、哪些页带输入框（新东西放哪）、自己是为哪页开的（`local/agent.ts` 的 `instructions`）。
 
 AI 的工具只有一组：`note_search`（能按上级页、状态、类型、标签筛）、`note_read`、`note_write`（新建、改、往某个小标题下面加一段）。怎么做内容写在 `skills/content-studio/`，怎么收藏和拆解写在 `skills/collect-analysis/`，由模板里的「要 AI 做什么」点名用。
 
@@ -40,7 +40,7 @@ AI 的工具只有一组：`note_search`（能按上级页、状态、类型、�
 
 - 一页一个 Markdown 文件：`user/notes/<id>.md`，属性写在开头的 front matter 里（`local/_pages.ts` 开头列了每一项），正文是 Markdown，页面之间的链接写成 `[标题](n7.md)`。文件名只是编号，改标题不动文件；编号不重复用。
 - 自己会变的东西（哪段对话在做、AI 做完没看）在 `user/data/pages.json`（`local/_runs.ts`），不写进页面文件，免得开着的编辑器被刷新。
-- 文件夹：`~/Gerdr/<项目>/content/<编号>/`，按编号起名、按 key 找（`ctx.artifacts.folder`），在 Finder 里挪了也找得到；路径不存。改标题不动文件夹：AI 就在里面干活。早先的作品是 `c3`、收藏是 `f3`（在 `收藏/` 下），照旧能用。
+- 文件夹：`~/Gerdr/<项目>/<安装名>/<编号>/`，按编号起名、按 key 找（`ctx.artifacts.folder`），在 Finder 里挪了也找得到；路径不存。改标题不动文件夹：AI 就在里面干活。早先的作品是 `c3`、收藏是 `f3`（在 `收藏/` 下），照旧能用。
 - 面板外的对话：`gerdr panel run notes.search '{"q":"小红书"}' --project <项目>/content`，再按返回的 `path` 读文件；往某页的输入框里放一条用 `work.submit '{"page":"n5","text":"…"}'`。
 - `triggers/pages.json`：AI 做完一轮（不是用户自己在对话里说的那轮），这页标「AI 做完了」，面板按钮上加一个点。
 - 2026-12-17 之前作品、收藏各有一份 JSON（`contents.json`、`favorites.json`），第一次读列表时转成普通页（`local/_migrate.ts`，只跑一次）：旧 JSON 留着不动，改动前的页面备份在 `user/backup/`，发布记录写进正文的「发布记录」一节。

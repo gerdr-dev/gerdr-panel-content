@@ -1,5 +1,5 @@
 // The panel's conversations: plain agents, as in Code (the person, 2026-12-10: "一个单薄的 agent 对话就行了"), listed under
-// the pages (ui components/Side.tsx). Each works in content/, where the pages' folders are, so one conversation can make a
+// the pages (ui components/Side.tsx). Each works in its folder (~/Gerdr/<project>/<install>), where the pages' folders are, so one conversation can make a
 // new one, change one, or several at once; which one the person means comes with what they say (the page's screen
 // context: the page open beside it). The page tools and the panel's skills come with every conversation of this panel.
 

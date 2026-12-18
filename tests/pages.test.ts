@@ -51,11 +51,14 @@ test("a new user's tree is empty, and no page comes back by itself", async () =>
   expect(save({ title: "x" }, ctx).id).not.toBe(p.id); // numbers aren't used twice
 });
 
-test("conversations work in content/, or in an older 内容/ where one exists", () => {
+test("conversations work in a folder named after the install, the main one's older 内容/ kept", () => {
   const { ctx, dirs } = fixture();
+  (ctx as any).fs.root = "/panels/content";
   expect(root(ctx as any)).toBe("/g/content");
   dirs.add("/g/内容");
   expect(root(ctx as any)).toBe("/g/内容");
+  (ctx as any).fs.root = "/panels/gerdr-panel-content";
+  expect(root(ctx as any)).toBe("/g/gerdr-panel-content");
 });
 
 test("the page opened with nothing open is an empty one, made again only when none is left", () => {

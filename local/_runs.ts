@@ -51,11 +51,15 @@ export const linkSession = (ctx: Ctx, id: string, session: string) =>
 export const keyOf = (ctx: Ctx, id: string) => loadRuns(ctx).items[id]?.folder ?? id;
 
 /**
- * The folder `key`, ~/Gerdr/<project>/content/<key>/. Named by number, never by title: conversations work in it, and a
- * folder renamed with the title moved the ground under them (the person, 2026-12-09). Found by its key wherever it is
+ * The folder `key`, ~/Gerdr/<project>/<install>/<key>/. Named by number, never by title: conversations work in it, and
+ * a folder renamed with the title moved the ground under them (the person, 2026-12-09). Found by its key wherever it is
  * (ctx.artifacts), so ones made elsewhere or moved in Finder keep working; the path is asked each time, never stored.
+ * Keys are the project's, not the panel's: a second install's are prefixed with its name, or its n1 was the first's.
  */
-export const folderOf = (ctx: Ctx, key: string) => ctx.artifacts.folder({ key, name: key, under: rootName(ctx) });
+export const folderOf = (ctx: Ctx, key: string) => {
+  const name = install(ctx);
+  return ctx.artifacts.folder({ key: name === MAIN ? key : `${name}:${key}`, name: key, under: rootName(ctx) });
+};
 
 /** The folder `key`, made if missing. Returns its path. */
 export async function ensureFolder(ctx: Ctx, key: string): Promise<string> {
@@ -65,7 +69,7 @@ export async function ensureFolder(ctx: Ctx, key: string): Promise<string> {
   return folderOf(ctx, key).path; // asked again: gives the folder its identity now that it exists
 }
 
-/** Where the panel's conversations work, ~/Gerdr/<project>/content: every page's folder is in reach from there. */
+/** Where the panel's conversations work, ~/Gerdr/<project>/<install>: every page's folder is in reach from there. */
 export async function ensureRoot(ctx: Ctx): Promise<string> {
   const dir = root(ctx);
   await mkdir(ctx, dir);
@@ -76,13 +80,21 @@ export function root(ctx: Ctx): string {
 }
 
 /**
- * The root's name: "content", English like Gerdr's own folders (~/Gerdr/<project>/tasks), as a path agents and
- * terminals type (the person, 2026-12-18: 「不要用"内容"作为默认的文件夹，起码得是英文」). One made before under the old
- * name "内容" stays where it is: its conversations work there, and moving it would cut them off.
+ * The root's name: the install's, so two installs in one project don't share it (the person, 2026-12-18), and English
+ * like Gerdr's own folders (~/Gerdr/<project>/tasks), as a path agents and terminals type (「不要用"内容"作为默认的文件
+ * 夹，起码得是英文」). The main install's 内容 made before stays where it is: its conversations work there, and moving
+ * it would cut them off.
  */
 function rootName(ctx: Ctx): string {
-  return ctx.dirs.stat(`${projectDir(ctx)}/内容`)?.dir ? "内容" : "content";
+  const name = install(ctx);
+  return name === MAIN && ctx.dirs.stat(`${projectDir(ctx)}/内容`)?.dir ? "内容" : name;
 }
+
+/** The install whose folders came before names were per install: the one the catalog gives (panels/content). */
+const MAIN = "content";
+
+/** This install's name: its directory's ("content" from the catalog, "gerdr-panel-content" from git). */
+const install = (ctx: Ctx) => ctx.fs.root.replace(/\/+$/, "").split("/").pop() || MAIN;
 
 /** The project's own directory, by the place a folder in it would get ("资料库" is an old one some people have). */
 function projectDir(ctx: Ctx): string {

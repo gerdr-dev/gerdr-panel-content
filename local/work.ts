@@ -163,7 +163,7 @@ function current(ctx: Ctx, id: string): string {
   return ctx.sessions.get(now) ? now : "";
 }
 
-/** Opens a conversation for the page. It works in content/, as every one of the panel's does, so it can look at other pages' folders. */
+/** Opens a conversation for the page. It works in its folder (~/Gerdr/<project>/<install>), as every one of the panel's does, so it can look at other pages' folders. */
 async function open(ctx: Ctx, n: NoteMeta, prompt?: string, agent?: string) {
   const dir = await folder(ctx, n);
   const s = await ctx.sessions.start({
