@@ -51,11 +51,11 @@ export const linkSession = (ctx: Ctx, id: string, session: string) =>
 export const keyOf = (ctx: Ctx, id: string) => loadRuns(ctx).items[id]?.folder ?? id;
 
 /**
- * The folder `key`, ~/Gerdr/<project>/内容/<key>/. Named by number, never by title: conversations work in it, and a
+ * The folder `key`, ~/Gerdr/<project>/content/<key>/. Named by number, never by title: conversations work in it, and a
  * folder renamed with the title moved the ground under them (the person, 2026-12-09). Found by its key wherever it is
  * (ctx.artifacts), so ones made elsewhere or moved in Finder keep working; the path is asked each time, never stored.
  */
-export const folderOf = (ctx: Ctx, key: string) => ctx.artifacts.folder({ key, name: key, under: "内容" });
+export const folderOf = (ctx: Ctx, key: string) => ctx.artifacts.folder({ key, name: key, under: rootName(ctx) });
 
 /** The folder `key`, made if missing. Returns its path. */
 export async function ensureFolder(ctx: Ctx, key: string): Promise<string> {
@@ -65,16 +65,29 @@ export async function ensureFolder(ctx: Ctx, key: string): Promise<string> {
   return folderOf(ctx, key).path; // asked again: gives the folder its identity now that it exists
 }
 
-/** Where the panel's conversations work, ~/Gerdr/<project>/内容: every page's folder is in reach from there. */
+/** Where the panel's conversations work, ~/Gerdr/<project>/content: every page's folder is in reach from there. */
 export async function ensureRoot(ctx: Ctx): Promise<string> {
   const dir = root(ctx);
   await mkdir(ctx, dir);
   return dir;
 }
 export function root(ctx: Ctx): string {
-  // The project's own directory, by the place a folder in it would get ("资料库" is an old one some people have)
+  return `${projectDir(ctx)}/${rootName(ctx)}`;
+}
+
+/**
+ * The root's name: "content", English like Gerdr's own folders (~/Gerdr/<project>/tasks), as a path agents and
+ * terminals type (the person, 2026-12-18: 「不要用"内容"作为默认的文件夹，起码得是英文」). One made before under the old
+ * name "内容" stays where it is: its conversations work there, and moving it would cut them off.
+ */
+function rootName(ctx: Ctx): string {
+  return ctx.dirs.stat(`${projectDir(ctx)}/内容`)?.dir ? "内容" : "content";
+}
+
+/** The project's own directory, by the place a folder in it would get ("资料库" is an old one some people have). */
+function projectDir(ctx: Ctx): string {
   const at = ctx.artifacts.folder({ key: "library", name: "资料库" }).path;
-  return `${at.slice(0, at.lastIndexOf("/"))}/内容`;
+  return at.slice(0, at.lastIndexOf("/"));
 }
 
 async function mkdir(ctx: Ctx, dir: string) {

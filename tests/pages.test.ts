@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { instructions, note_read, note_write } from "../local/agent";
 import { applyTemplate, blank, get, list, remove, save, search } from "../local/notes";
+import { root } from "../local/_runs";
 import { chat, derive, handoff, intake, list as runs, onSession, savePresets, presets, submit } from "../local/work";
 
 // The real stores over files in memory; no folders or agent sessions are made.
@@ -22,6 +23,7 @@ function fixture(seed: Record<string, string> = {}) {
       trash: (p: string) => files.delete(p),
     },
     caller: {} as any,
+    dirs: { stat: (p: string) => (dirs.has(p) ? { path: p, dir: true, git: false } : null) },
     artifacts: { folder: ({ key, under }: any) => ({ path: `/g/${under ? under + "/" : ""}${key}`, exists: dirs.has(`/g/${under ? under + "/" : ""}${key}`) }) },
     exec: async (cmd: string, args: string[]) => {
       if (cmd === "mkdir") dirs.add(args[1]);
@@ -36,7 +38,7 @@ function fixture(seed: Record<string, string> = {}) {
     },
     badge: { add: () => {} },
   } as unknown as Ctx;
-  return { ctx, files, sessions, sent, closed };
+  return { ctx, files, sessions, sent, closed, dirs };
 }
 const collection = (ctx: Ctx, template: string) => applyTemplate({ id: save({ title: "" }, ctx).id, template }, ctx);
 
@@ -47,6 +49,13 @@ test("a new user's tree is empty, and no page comes back by itself", async () =>
   await remove({ id: p.id }, ctx);
   expect(list(null, ctx)).toEqual([]);
   expect(save({ title: "x" }, ctx).id).not.toBe(p.id); // numbers aren't used twice
+});
+
+test("conversations work in content/, or in an older 内容/ where one exists", () => {
+  const { ctx, dirs } = fixture();
+  expect(root(ctx as any)).toBe("/g/content");
+  dirs.add("/g/内容");
+  expect(root(ctx as any)).toBe("/g/内容");
 });
 
 test("the page opened with nothing open is an empty one, made again only when none is left", () => {

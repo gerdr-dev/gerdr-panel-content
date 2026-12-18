@@ -14,13 +14,13 @@ import { notePath, untitled, useNotes } from "../lib/notes";
 // wants (2026-12-10: "新建一个看板，然后使用内容看板的组件（对话列表 + 文章列表）来组合成我想要的 ui 结构"):
 // - ContentTree: every page, as a tree; a row opens it in a pane on the right.
 // - Chats: this panel's conversations, drawn as Code's rows. A conversation is a plain agent, as in Code (the person:
-//   "不要那么重，应该就和 code 模式一样，一个单薄的 agent 对话就行了"): it works in 内容/, where the pages' folders are,
+//   "不要那么重，应该就和 code 模式一样，一个单薄的 agent 对话就行了"): it works in content/, where the pages' folders are,
 //   and is told which page is open (the page's screen context), so one conversation can work on any of them.
 // The panel's own screen (layout.tsx) is Code with the two stacked as its list (Side).
 
 const FRESH_DAYS = 14;
 
-/** The folder the pages' folders are in (~/Gerdr/<project>/内容): new conversations start there. */
+/** The folder the pages' folders are in (~/Gerdr/<project>/content): new conversations start there. */
 let rootCache = "";
 function useRoot() {
   const [root, setRoot] = useState(rootCache);
@@ -57,7 +57,7 @@ function useConversations() {
 /**
  * What Code does differently while this panel shows, mounted with its own screen (whether or not a list is drawn: a
  * composed panel may show only its parts, a phone's drawer may be closed): ⌘T and the new-conversation page start our
- * conversations in 内容/, ⌘1–9 go by our list, and ours brought up from elsewhere (a notification) open as panes.
+ * conversations in content/, ⌘1–9 go by our list, and ours brought up from elsewhere (a notification) open as panes.
  */
 export function CodeHooks() {
   const root = useRoot();
@@ -152,7 +152,7 @@ export function ContentTree({ className, flush }: { className?: string; flush?: 
 // of it put our rows 8px further in than Code's and the Superagent's (the person, 2026-12-10: 左边的间隙太宽了). In a
 // block of another panel's screen nothing frames them, and they keep theirs. Rows pad as Code's rows do (6px).
 
-/** Starts one of our conversations, in 内容/ (⌘T's). */
+/** Starts one of our conversations, in content/ (⌘T's). */
 function useStartChat() {
   const root = useRoot();
   return () => newCodeTab(root ? { cwd: root } : undefined);
@@ -167,7 +167,7 @@ function LooseChat({ id }: { id: string }) {
 }
 
 /**
- * This panel's conversations, as Code's rows: the open ones, then the recent ones; + starts one in 内容/. `noAdd`: the
+ * This panel's conversations, as Code's rows: the open ones, then the recent ones; + starts one in content/. `noAdd`: the
  * + is on the block's header, not under the list. `flush`: as Contents'.
  */
 export function Chats({ className, titled, noAdd, flush }: { className?: string; titled?: boolean; noAdd?: boolean; flush?: boolean }) {
