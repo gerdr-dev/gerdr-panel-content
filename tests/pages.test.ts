@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { instructions, note_read, note_write } from "../local/agent";
-import { applyTemplate, get, list, remove, save, search } from "../local/notes";
+import { applyTemplate, blank, get, list, remove, save, search } from "../local/notes";
 import { chat, derive, handoff, intake, list as runs, onSession, savePresets, presets, submit } from "../local/work";
 
 // The real stores over files in memory; no folders or agent sessions are made.
@@ -47,6 +47,16 @@ test("a new user's tree is empty, and no page comes back by itself", async () =>
   await remove({ id: p.id }, ctx);
   expect(list(null, ctx)).toEqual([]);
   expect(save({ title: "x" }, ctx).id).not.toBe(p.id); // numbers aren't used twice
+});
+
+test("the page opened with nothing open is an empty one, made again only when none is left", () => {
+  const { ctx } = fixture();
+  const first = blank(null, ctx as any).id;
+  expect(blank(null, ctx as any).id).toBe(first); // still empty: the same one, no second 未命名
+  save({ id: first, body: "写了点东西" }, ctx as any);
+  const second = blank(null, ctx as any).id;
+  expect(second).not.toBe(first);
+  expect(list(null, ctx as any).length).toBe(2);
 });
 
 test("the box makes pages under its own page, whatever it is called", async () => {

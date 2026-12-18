@@ -168,6 +168,19 @@ export async function remove(input: { id: string }, ctx: Ctx) {
   return { removed: [...gone] };
 }
 
+/**
+ * The page the panel opens with when nothing is open (Side's useCodeHome): an empty one at the top of the tree, the
+ * same "new page" the + makes. One left empty before is used again, so coming back with nothing open doesn't pile up
+ * 未命名 pages. Returns its id.
+ */
+export function blank(_: unknown, ctx: Ctx): { id: string } {
+  migrate(ctx);
+  const metas = tree(ctx);
+  const parents = new Set(metas.map((m) => m.parent).filter(Boolean));
+  const empty = metas.find((m) => !m.parent && !m.title && !m.input && !m.folder && !m.read && !parents.has(m.id) && !readNote(ctx, m.id)?.body.trim());
+  return { id: empty?.id ?? save({ title: "" }, ctx).id };
+}
+
 /** A page copied next to it, text and properties (not its subpages, its files or its conversations): { id }. */
 export function duplicate(input: { id: string }, ctx: Ctx) {
   const n = mustRead(ctx, input.id);

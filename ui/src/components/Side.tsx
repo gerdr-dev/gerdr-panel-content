@@ -5,7 +5,7 @@ import * as core from "@gerdr/core";
 import { onShowSession, useSession, useSessions, useUnread } from "@gerdr/core";
 import { project, run } from "../lib/gerdr";
 import { useOpenPanelPage } from "../lib/place";
-import { CodeRow, newCodeTab, Section, showInCodeView, Stack, useCodeDirs, useCodeNoun, useCodeOrder, useCodeOverview, useCodeRows, useCodeStart } from "../lib/code";
+import { CodeRow, newCodeTab, Section, showInCodeView, Stack, useCodeDirs, useCodeNoun, useCodeOrder, useCodeOverview, useCodeRows, useCodeStart, useCodeHome } from "../lib/code";
 import { QuickAdd } from "./notes/Box";
 import { NoteTree } from "./notes/NoteTree";
 import { notePath, untitled, useNotes } from "../lib/notes";
@@ -64,6 +64,8 @@ export function CodeHooks() {
   const { order } = useConversations();
   useCodeDirs(root ? [{ path: root, name: "内容", default: true }] : []);
   useCodeStart(async (o) => (await run<{ session: string }>("chats.start", o)).session);
+  // Nothing open: a new page, not the new-conversation page (the person, 2026-12-18: 「需要换成新内容」)
+  useCodeHome(async () => notePath((await run<{ id: string }>("notes.blank")).id));
   useCodeNoun("新对话");
   useCodeOrder(order);
   useCodeOverview(order);

@@ -25,6 +25,7 @@ type Core = {
   showInCodeView?: (session: string, replace?: string, opts?: { beside?: boolean }) => void;
   useCodeDirs?: (dirs: { path: string; name?: string; default?: boolean }[]) => void;
   useCodeStart?: (fn: (o: StartOpts) => Promise<string>) => void;
+  useCodeHome?: (fn: () => string | null | Promise<string | null>) => void;
   useCodeOrder?: (sessions: string[]) => void;
   useCodeOverview?: (sessions: string[]) => void;
   useCodeNoun?: (noun: string) => void;
@@ -44,6 +45,8 @@ export const newCodeTab = (opts?: { cwd?: string }) => c.newCodeTab?.(opts);
 export const showInCodeView = (session: string, opts?: { beside?: boolean }) => c.showInCodeView?.(session, undefined, opts);
 export const useCodeDirs = c.useCodeDirs ?? (() => {});
 export const useCodeStart = c.useCodeStart ?? (() => {});
+/** What the panel's Code opens with when nothing is in it (a Gerdr from 2026-12-18 on; nothing on an older one). */
+export const useCodeHome = c.useCodeHome ?? (() => {});
 export const useCodeOrder = c.useCodeOrder ?? (() => {});
 export const useCodeOverview = c.useCodeOverview ?? (() => {});
 export const useCodeNoun = c.useCodeNoun ?? (() => {});
