@@ -5,6 +5,7 @@ import { usePanelPane } from "../../lib/place";
  * 这个面板里和 AI 的对话
  * @title 对话列表
  * @en Chats — Your conversations with this panel's AI
+ * @order 2
  */
 
 // A part (Gerdr lists every file in pages/part/, shown by the comment above): this panel's conversations as a list, for
