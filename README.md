@@ -19,7 +19,7 @@
 
 ## 部件（拼自己的看板）
 
-`ui/ui.json` 的 `parts` 列出别的面板能放进自己屏幕的部件：`/` 页面树、`/part/chats` 对话列表；任何一页也能做成小入口 `<Tile>`（`/n/<id>`），点开在右边分屏打开。别的面板在自己的代码里用 `@gerdr/core` 的组件放它们，比如 Superagent 屏幕上加一个面板（`gerdr panel new 运营 --base superagent`），任务列表下面放页面树、再一排入口：
+`ui/src/pages/part/` 下的每个文件都是别的面板能放进自己屏幕的部件（标题和说明写在文件开头的 `/** */` 注释里）：`/part/contents` 页面树、`/part/chats` 对话列表；用户自己做的部件放在 `user/ui/parts/`，规则一样；任何一页也能做成小入口 `<Tile>`（`/n/<id>`），点开在右边分屏打开。别的面板在自己的代码里用 `@gerdr/core` 的组件放它们，比如 Superagent 屏幕上加一个面板（`gerdr panel new 运营 --base superagent`），任务列表下面放页面树、再一排入口：
 
 ```tsx
 <UnderList>

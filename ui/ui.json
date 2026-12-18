@@ -2,29 +2,5 @@
   "title": "内容",
   "icon": "feather",
   "screen": true,
-  "chat": false,
-  "parts": [
-    {
-      "path": "/",
-      "title": "目录",
-      "description": "你的所有内容，一页页像 Notion",
-      "descriptions": {
-        "en": "All your content as pages, like Notion"
-      },
-      "titles": {
-        "en": "Contents"
-      }
-    },
-    {
-      "path": "/part/chats",
-      "title": "对话列表",
-      "description": "这个面板里和 AI 的对话",
-      "descriptions": {
-        "en": "Your conversations with this panel's AI"
-      },
-      "titles": {
-        "en": "Chats"
-      }
-    }
-  ]
+  "chat": false
 }
