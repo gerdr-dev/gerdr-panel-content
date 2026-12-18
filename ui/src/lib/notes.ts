@@ -32,6 +32,8 @@ export type NoteMeta = {
   folder?: string;
   /** AI reads it before working in this panel. */
   read?: boolean;
+  /** How its subpages are shown: a file of the person's user/ui/ (views/…); none: a list. */
+  view?: string;
   input?: InputSettings;
   by?: "me" | "ai";
   created: number;

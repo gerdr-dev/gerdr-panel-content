@@ -11,10 +11,13 @@ import { ancestors, NOTES_DIR, notePath, untitled, useNotes, useRecent, type Not
 import { useOpenPanelPage } from "../lib/place";
 import { useTreeDrag } from "../components/notes/treeDrag";
 import { PageMenu } from "../components/notes/PageMenu";
+import { canView, UserView, useViews, viewName } from "../lib/views";
 
 type Hit = NoteMeta & { snippet?: string };
 
 const FOLD_KEY = "content.notes.dirFolded";
+/** How 目录 is shown on this device: a view of the person's (lib/views.ts), or the list. */
+const VIEW_KEY = "content.notes.dirView";
 
 export default function Notes() {
   const open = useOpenPanelPage();
@@ -65,9 +68,9 @@ export default function Notes() {
                 ))}
                 {!recent.length && <p className="px-2 py-3 text-[13px] text-muted-foreground">打开过的页面会出现在这里。</p>}
               </Block>
-              <Block title="目录">
+              <DirBlock>
                 <Dir kids={kids} byId={byId} onOpen={(id) => open(notePath(id))} />
-              </Block>
+              </DirBlock>
             </>
           )
         )}
@@ -76,10 +79,13 @@ export default function Notes() {
   );
 }
 
-function Block({ title, children }: { title: string; children: React.ReactNode }) {
+function Block({ title, right, children }: { title: string; right?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section className="mt-8">
-      <h2 className="mb-1.5 px-2 text-[12px] font-medium text-muted-foreground">{title}</h2>
+      <h2 className="mb-1.5 flex items-center gap-2 px-2 text-[12px] font-medium text-muted-foreground">
+        <span className="flex-1">{title}</span>
+        {right}
+      </h2>
       {children}
     </section>
   );
@@ -87,6 +93,37 @@ function Block({ title, children }: { title: string; children: React.ReactNode }
 
 const Icon = ({ n, size = "size-4" }: { n: NoteMeta; size?: string }) =>
   n.icon ? <span className="w-5 shrink-0 text-center leading-none">{n.icon}</span> : <FileText className={clsx(size, "shrink-0 text-muted-foreground")} />;
+
+/**
+ * 目录: the whole tree as a list, or as one of the person's own views (made by their agent: ui/src/api.ts), picked
+ * here for this device. The list stands in while a view loads, or when it is gone or broken.
+ */
+function DirBlock({ children: list }: { children: React.ReactNode }) {
+  const views = useViews();
+  const [view, setView] = useState(() => localStorage.getItem(VIEW_KEY) ?? "");
+  const pick = (v: string) => {
+    setView(v);
+    if (v) localStorage.setItem(VIEW_KEY, v);
+    else localStorage.removeItem(VIEW_KEY);
+  };
+  const right =
+    canView && (views.length > 0 || view) ? (
+      <select value={view} onChange={(e) => pick(e.target.value)} className="h-6 rounded-md bg-transparent px-1 text-[12px] font-normal hover:bg-accent">
+        <option value="">列表</option>
+        {views.map((f) => (
+          <option key={f} value={f}>
+            {viewName(f)}
+          </option>
+        ))}
+        {view && !views.includes(view) && <option value={view}>{viewName(view)}（找不到了）</option>}
+      </select>
+    ) : undefined;
+  return (
+    <Block title="目录" right={right}>
+      {view ? <UserView file={view} props={{ root: "" }} fallback={list} /> : list}
+    </Block>
+  );
+}
 
 /** Title first, followed by the parent path in the space left before the timestamp. */
 function PathRow({ n, byId, sub, right, onOpen }: { n: NoteMeta; byId: Map<string, NoteMeta>; sub?: string; right: string; onOpen: () => void }) {

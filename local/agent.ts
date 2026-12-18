@@ -42,6 +42,7 @@ export const tools = {
         icon: { ...str, description: "one emoji" },
         folder: { type: "boolean", description: "the page has files and conversations of its own" },
         read: { type: "boolean", description: "AI reads this page before working in the panel. Only when the user asks" },
+        view: { ...str, description: "how its subpages are shown: a view file of the user's, \"views/<name>.tsx\" (skill page-views); \"\" back to the list" },
         input: {
           type: "object",
           description:

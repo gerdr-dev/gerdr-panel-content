@@ -31,8 +31,8 @@ export function templates(_: unknown, ctx: Ctx): Template[] {
 export function applyTemplate(input: { id: string; template: string }, ctx: Ctx): Note {
   const t = templates(null, ctx).find((x) => x.id === input.template);
   if (!t) throw new Error(`没有这个模板：${input.template}`);
-  const { title, icon, type, tags, description, read, input: box, body } = t;
-  return save({ id: input.id, title, icon, type, tags, description, read, input: box, body }, ctx);
+  const { title, icon, type, tags, description, read, view, input: box, body } = t;
+  return save({ id: input.id, title, icon, type, tags, description, read, view, input: box, body }, ctx);
 }
 
 /** One page with its text: { id }. */
@@ -69,10 +69,11 @@ export function save(input: SaveInput, ctx: Ctx): Note {
   delete (meta as Partial<Note>).body;
   delete (meta as Partial<Note>).etag;
   delete (meta as Partial<Note>).path;
-  for (const k of ["title", "icon", "parent", "order", "type", "tags", "description", "status", "url", "read", "input", "by"] as const) {
+  for (const k of ["title", "icon", "parent", "order", "type", "tags", "description", "status", "url", "read", "view", "input", "by"] as const) {
     if (input[k] === undefined) continue;
     (meta as Record<string, unknown>)[k] = input[k] === null ? undefined : input[k];
   }
+  if (!meta.view) meta.view = undefined; // "" is the list again, as null is
   if (input.folder === true && !meta.folder) meta.folder = keyOf(ctx, id);
   if (input.folder === false) meta.folder = undefined;
   if (meta.parent === id) meta.parent = undefined;

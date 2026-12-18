@@ -16,6 +16,7 @@
 //   folder: "n12"         it has files and conversations: the key of its folder (ctx.artifacts.folder). c3 / f3: from
 //                         when works and favourites were records of their own (_migrate.ts)
 //   read: true            AI reads it before working in this panel
+//   view: "views/树.tsx"   its subpages drawn by this file of the person's user/ui/ (none: a list); ui/src/api.ts
 //   input: {…}            a box on it makes pages under it (InputSettings)
 //   by: "me"              who wrote it: me / ai
 //   created: 1765700000000
@@ -67,6 +68,8 @@ export type NoteMeta = {
   url?: string;
   folder?: string;
   read?: boolean;
+  /** How its subpages are shown: a file of the person's user/ui/ (views/…); none: a list. */
+  view?: string;
   input?: InputSettings;
   by?: "me" | "ai";
   created: number;
@@ -74,7 +77,7 @@ export type NoteMeta = {
 };
 export type Note = NoteMeta & { body: string; etag: string; path: string };
 
-const KEYS = ["title", "icon", "parent", "order", "type", "tags", "description", "status", "url", "folder", "read", "input", "by", "created", "updated"] as const;
+const KEYS = ["title", "icon", "parent", "order", "type", "tags", "description", "status", "url", "folder", "read", "view", "input", "by", "created", "updated"] as const;
 
 export function parse(id: string, text: string): { meta: NoteMeta; body: string } {
   const meta: Record<string, unknown> = { id };

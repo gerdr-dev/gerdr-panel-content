@@ -7,8 +7,9 @@ import { AutoTextarea } from "../AutoTextarea";
 import { Dialog, inputCls } from "../Dialog";
 import { useRun } from "../../lib/data";
 import type { InputSettings, NoteMeta } from "../../lib/notes";
+import { canView, useViews, viewName } from "../../lib/views";
 
-type Patch = { folder?: boolean; read?: boolean; input?: InputSettings | null };
+type Patch = { folder?: boolean; read?: boolean; view?: string | null; input?: InputSettings | null };
 
 export function Settings({ cur, onChange, onClose }: { cur: NoteMeta; onChange: (p: Patch, now?: boolean) => void; onClose: () => void }) {
   // Turned off and on again in the same visit, the box comes back as it was
@@ -26,8 +27,30 @@ export function Settings({ cur, onChange, onClose }: { cur: NoteMeta; onChange: 
           onChange={(on) => onChange({ input: on ? was.current : null }, true)}
         />
         {cur.input && <BoxSettings v={cur.input} onChange={(p, now) => onChange({ input: { ...cur.input, ...p } }, now)} />}
+        {canView && <ViewPick value={cur.view} onChange={(view) => onChange({ view }, true)} />}
       </div>
     </Dialog>
+  );
+}
+
+/**
+ * How the page's subpages are shown: the list, or one of the person's own views (user/ui/views/, ui/src/api.ts). The
+ * panel ships none: each is made by their agent when they ask (the person, 2026-12-18: 树状图、网格、筛选……我们是做不完的).
+ */
+function ViewPick({ value, onChange }: { value?: string; onChange: (v: string | null) => void }) {
+  const views = useViews();
+  return (
+    <Field label="子页怎么显示" hint="想要别的样子（树状图、网格、看板、筛选……），在对话里让 AI 做一个，做好就出现在这里">
+      <select className={inputCls} value={value ?? ""} onChange={(e) => onChange(e.target.value || null)}>
+        <option value="">列表</option>
+        {views.map((f) => (
+          <option key={f} value={f}>
+            {viewName(f)}
+          </option>
+        ))}
+        {value && !views.includes(value) && <option value={value}>{viewName(value)}（找不到了）</option>}
+      </select>
+    </Field>
   );
 }
 

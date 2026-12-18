@@ -20,11 +20,17 @@ import { Popover, PopoverContent, PopoverTrigger } from "@gerdr/chat/ui/popover"
 import { Combo } from "../../components/notes/Combo";
 import { Box } from "../../components/notes/Box";
 import { Settings } from "../../components/notes/Settings";
+import { UserView } from "../../lib/views";
 import { OnScreen, useWork, WorkBar, WorkFiles } from "../../components/notes/Work";
 
 const EMOJI = "📝 📒 📕 📗 📘 📙 📄 📌 📎 💡 🧠 🎯 🚀 🔥 ⭐ ✅ 🧩 🛠️ ⚙️ 🎨 🎬 🎮 🎵 📷 📈 📊 💬 ✍️ 🗂️ 🗒️ 🧪 🌱 🌍 🏠 💼 🧭 🔍 ❤️ 😀 🤖 🦊 🐱 🍀 ☕ 🌙 ⚡ 🔖 🏷️".split(" ");
 
-type Patch = Partial<Pick<NoteMeta, "title" | "icon" | "type" | "tags" | "description" | "status" | "url" | "read">> & { body?: string; folder?: boolean; input?: InputSettings | null };
+type Patch = Partial<Pick<NoteMeta, "title" | "icon" | "type" | "tags" | "description" | "status" | "url" | "read">> & {
+  body?: string;
+  folder?: boolean;
+  view?: string | null;
+  input?: InputSettings | null;
+};
 
 export default function NotePage() {
   const { id = "" } = useParams();
@@ -157,7 +163,7 @@ function NoteBody({ id }: { id: string }) {
             onSubpage={subpage}
             onReady={(api) => (editorApi.current = api)}
           />
-          <Children kids={kids} tree={notes} onOpen={(nid) => open(notePath(nid))} onAdd={async () => open(notePath((await subpage()).id))} />
+          <Children id={id} view={cur.view} kids={kids} tree={notes} onOpen={(nid) => open(notePath(nid))} onAdd={async () => open(notePath((await subpage()).id))} />
           {work && <WorkFiles work={work} />}
         </div>
       </div>
@@ -401,20 +407,29 @@ function Props({ cur, onChange }: { cur: NoteMeta; onChange: (p: Patch, now?: bo
   );
 }
 
-function Children({ kids, tree, onOpen, onAdd }: { kids: NoteMeta[]; tree: ReturnType<typeof useNotes>; onOpen: (id: string) => void; onAdd: () => void }) {
+// The page's subpages: a list, or the person's own view of them (its settings' 子页怎么显示, lib/views.ts), the list
+// standing in while the view loads or when it is broken
+function Children({
+  id,
+  view,
+  kids,
+  tree,
+  onOpen,
+  onAdd,
+}: {
+  id: string;
+  view?: string;
+  kids: NoteMeta[];
+  tree: ReturnType<typeof useNotes>;
+  onOpen: (id: string) => void;
+  onAdd: () => void;
+}) {
   const { rowProps, look } = useTreeDrag(tree.kids, tree.byId);
   // Right click on a row: the page's menu at the pointer (the person, 2026-12-14: 这里加上右键菜单)
   const [menu, setMenu] = useState<{ n: NoteMeta; left: number; top: number } | null>(null);
-  return (
-    <div className="mt-2 border-t pt-3">
-      <div className="mb-1 flex items-center gap-2 text-[12px] text-muted-foreground">
-        <span>子页面{kids.length ? ` · ${kids.length}` : ""}</span>
-        <button onClick={onAdd} className="flex items-center gap-0.5 rounded-sm px-1 py-0.5 hover:bg-accent hover:text-foreground">
-          <Plus className="size-3" />
-          新建
-        </button>
-      </div>
-      {/* Keep the whole row one drag target: crossing from the title to its edge just before release can lose the drop. */}
+  // Keep the whole row one drag target: crossing from the title to its edge just before release can lose the drop.
+  const list = (
+    <>
       {kids.map((k) => (
         <button
           key={k.id}
@@ -438,6 +453,18 @@ function Children({ kids, tree, onOpen, onAdd }: { kids: NoteMeta[]; tree: Retur
           {k.description && <span className="min-w-0 flex-1 truncate text-[12px] text-muted-foreground">{k.description}</span>}
         </button>
       ))}
+    </>
+  );
+  return (
+    <div className="mt-2 border-t pt-3">
+      <div className="mb-1 flex items-center gap-2 text-[12px] text-muted-foreground">
+        <span>子页面{kids.length ? ` · ${kids.length}` : ""}</span>
+        <button onClick={onAdd} className="flex items-center gap-0.5 rounded-sm px-1 py-0.5 hover:bg-accent hover:text-foreground">
+          <Plus className="size-3" />
+          新建
+        </button>
+      </div>
+      {view ? <UserView file={view} props={{ root: id }} fallback={list} /> : list}
       {menu && <PageMenu id={menu.n.id} folder={!!menu.n.folder} at={{ left: menu.left, top: menu.top }} onClose={() => setMenu(null)} onOpen={onOpen} onRemoved={() => {}} />}
     </div>
   );
