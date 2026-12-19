@@ -24,7 +24,7 @@ export const tools = {
   },
   note_write: {
     description:
-      "Create a page (no id) or change one (only the fields given change). body replaces the whole text: read it first and pass the etag. append adds to the text instead, at the end or under the heading `section`. For a piece of work or a saved reference, make the page under the collection it belongs to with folder: true and put the files in the folder returned. For what is worth keeping (a way of doing something the user confirmed, a lesson), one subject per page. Give every page a one-line description saying what is in it. Link other pages as [title](n7.md).",
+      "Create a page (no id) or change one (only the fields given change). body replaces the whole text: read it first and pass the etag. append adds to the text instead, at the end or under the heading `section`. For a piece of work or a saved reference, make the page under the collection it belongs to with folder: true and put the files in the folder returned. For what is worth keeping (a way of doing something the user confirmed, a lesson), one subject per page. Give every page a one-line description saying what is in it. Link other pages as [title](n7.md). The page's text is not stored in its folder, so a relative path like 关键帧/a.jpg finds nothing: show or link the folder's files by their absolute path (![00:03](/…/n63/关键帧/a.jpg)).",
     input: {
       type: "object",
       properties: {
