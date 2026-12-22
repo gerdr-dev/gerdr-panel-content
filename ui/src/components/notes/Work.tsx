@@ -10,13 +10,20 @@ import { Handoff } from "../Handoff";
 import { openChat, run } from "../../lib/gerdr";
 import { useRun } from "../../lib/data";
 import { canHostCode, showInCodeView } from "../../lib/code";
-import { useWide } from "../../lib/place";
+import { usePanelPane, useWide } from "../../lib/place";
 import { statusTone, untitled, type NoteMeta } from "../../lib/notes";
 
 export type Work = { id: string; folder: string; session?: string; fresh?: boolean };
 
-/** A page's conversation: beside the page as a pane of the panel's Code; on an older Gerdr, the agent column. */
-export const showChat = (s: string) => (canHostCode ? showInCodeView(s, { beside: true }) : openChat(s));
+/**
+ * Shows a page's conversation beside the page asking, wherever that is drawn (`from`): our own Code or another panel's
+ * screen. Without `from` Gerdr switched to our own screen and put it beside whatever page was open there (2026-12-22).
+ * On an older Gerdr, the agent column.
+ */
+export function useShowChat() {
+  const from = usePanelPane()?.id;
+  return (s: string) => (canHostCode ? showInCodeView(s, { beside: true, from }) : openChat(s));
+}
 
 /** The folder and conversation of page `id`; undefined for a page without files. */
 export function useWork(id?: string) {
@@ -65,6 +72,7 @@ function Actions({ work }: { work: Work }) {
   const [handoff, setHandoff] = useState(false);
   const session = useSession(work.session);
   const wide = useWide();
+  const showChat = useShowChat();
   const busy = session?.status === "running" || session?.status === "waiting";
   useEffect(() => {
     if (work.fresh) void run("work.seen", { id: work.id });

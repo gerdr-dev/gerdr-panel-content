@@ -9,12 +9,14 @@ import { AutoTextarea } from "../AutoTextarea";
 import { Button } from "../Button";
 import { Dialog } from "../Dialog";
 import { run } from "../../lib/gerdr";
-import { canHostCode, showInCodeView } from "../../lib/code";
+import { canHostCode } from "../../lib/code";
+import { useShowChat } from "./Work";
 import { useOpenPanelPage } from "../../lib/place";
 import { notePath, untitled, type NoteMeta } from "../../lib/notes";
 
 export function Box({ n, onDone, autoFocus, rows = 1 }: { n: NoteMeta; onDone?: () => void; autoFocus?: boolean; rows?: number }) {
   const open = useOpenPanelPage();
+  const showChat = useShowChat();
   const [text, setText] = useState("");
   const [busy, setBusy] = useState<"ai" | "self">();
   const asks = !!n.input?.ask?.trim();
@@ -28,7 +30,7 @@ export function Box({ n, onDone, autoFocus, rows = 1 }: { n: NoteMeta; onDone?: 
       onDone?.();
       if (r.error) toast.error(r.error);
       open(notePath(r.id));
-      if (r.session && canHostCode) showInCodeView(r.session, { beside: true });
+      if (r.session && canHostCode) showChat(r.session);
     } catch (e: any) {
       toast.error(e.message);
     } finally {
