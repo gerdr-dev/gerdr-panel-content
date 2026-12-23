@@ -2,5 +2,19 @@
   "title": "内容",
   "icon": "feather",
   "screen": true,
-  "chat": false
+  "chat": false,
+  "start": {
+    "title": {
+      "zh": "写点什么？",
+      "en": "What shall we write?"
+    },
+    "text": {
+      "zh": "AI 帮你写、改、配图，稿子放在左边的页面里。",
+      "en": "The AI writes, edits and makes the pictures with you. The drafts are the pages on the left."
+    },
+    "placeholder": {
+      "zh": "说个题目，或者贴一个链接",
+      "en": "Give a topic, or paste a link"
+    }
+  }
 }
