@@ -269,20 +269,37 @@ function Head({ cur, onChange, onEnter }: { cur: NoteMeta; onChange: (p: Patch, 
   );
 }
 
-/** What a new page can start from (templates/*.md). Gone once something is written. */
+/**
+ * What a new page can start from (templates/*.md). Gone once something is written. While this page is all there is (the
+ * panel just added), each says what it is for: the names alone tell a newcomer nothing.
+ */
 function Templates({ id }: { id: string }) {
   const { data } = useRun<NoteMeta[]>("notes.templates", undefined, "templates");
-  if (!data?.length) return null;
+  const { list, loaded } = useNotes();
+  if (!data?.length || !loaded) return null; // before the pages are read there seem to be none: no cards flashing by
+  const apply = (t: NoteMeta) => run("notes.applyTemplate", { id, template: t.id }).catch((e) => toast.error(e.message));
+  if (list.length <= 1)
+    return (
+      <div className="mb-6">
+        <div className="pb-2 text-[12px] text-muted-foreground">第一次用？先建一页，之后写的东西都放进去</div>
+        <div className="grid grid-cols-1 gap-2 @lg/note:grid-cols-2">
+          {data.map((t) => (
+            <button key={t.id} onClick={() => apply(t)} className="flex items-start gap-3 rounded-lg border bg-card px-3.5 py-3 text-left hover:bg-accent">
+              <span className="text-[18px] leading-6">{t.icon}</span>
+              <span className="min-w-0">
+                <span className="block text-[13px] leading-6 font-medium text-foreground">{t.title}</span>
+                <span className="block text-[12px] leading-5 text-muted-foreground">{t.description}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
+    );
   return (
     <div className="mb-5 flex flex-wrap items-center gap-1.5 text-[12px] text-muted-foreground">
       从模板开始
       {data.map((t) => (
-        <button
-          key={t.id}
-          title={t.description}
-          onClick={() => run("notes.applyTemplate", { id, template: t.id }).catch((e) => toast.error(e.message))}
-          className="rounded-md border px-2 py-1 text-foreground hover:bg-accent"
-        >
+        <button key={t.id} title={t.description} onClick={() => apply(t)} className="rounded-md border px-2 py-1 text-foreground hover:bg-accent">
           {t.icon} {t.title}
         </button>
       ))}
