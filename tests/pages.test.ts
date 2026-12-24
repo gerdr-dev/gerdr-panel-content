@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { instructions, note_read, note_write } from "../local/agent";
 import { applyTemplate, blank, get, list, remove, save, search } from "../local/notes";
 import { root } from "../local/_runs";
-import { chat, derive, handoff, intake, list as runs, onSession, savePresets, presets, submit } from "../local/work";
+import { chat, intake, list as runs, onSession, submit } from "../local/work";
 
 // The real stores over files in memory; no folders or agent sessions are made.
 function fixture(seed: Record<string, string> = {}) {
@@ -110,24 +110,23 @@ test("work from elsewhere lands on the one page set to take it", async () => {
   expect(get({ id: (await intake({ text: "写一篇" }, ctx)).id }, ctx).parent).toBe(other.id);
 });
 
-test("statuses and presets come from the collection above, at any depth", async () => {
+test("statuses come from the collection above, at any depth", async () => {
   const { ctx } = fixture();
   const works = collection(ctx, "works");
   const series = save({ title: "系列", parent: works.id }, ctx);
   const n = save({ title: "一", parent: series.id, folder: true }, ctx);
   expect(n.status).toBe("草稿");
   expect((await note_read({ id: n.id }, ctx)).statuses).toEqual(["草稿", "待发", "已发"]);
-  savePresets({ id: n.id, presets: [{ id: "", label: "a", note: "b", mode: "here" }] }, ctx);
-  expect(presets({ id: n.id }, ctx).presets.map((p) => p.label)).toEqual(["a"]);
   expect(get({ id: works.id }, ctx).input?.statuses?.length).toBe(3);
 });
 
 test("conversation: goes on, follows a switch of agents seen or missed, marks what the person hasn't seen", async () => {
-  const { ctx, sessions, sent } = fixture();
-  const n = save({ title: "t", folder: true }, ctx);
-  const { session } = await handoff({ id: n.id, note: "做" }, ctx);
-  await handoff({ id: n.id, note: "再改" }, ctx);
-  expect(sent).toEqual([[session, "再改"]]);
+  const { ctx, sessions } = fixture();
+  const box = save({ title: "盒", input: { agent: "codex" } }, ctx);
+  const n = save({ title: "t", folder: true, parent: box.id }, ctx);
+  const { session } = await chat({ id: n.id }, ctx);
+  expect(sessions[0].agent).toBe("codex"); // the one its collection's pages go to
+  expect((await chat({ id: n.id }, ctx)).session).toBe(session);
   onSession({ event: { data: { id: session, prev: "running", status: "idle" } } }, ctx);
   expect((runs(null, ctx) as any)[n.id].fresh).toBe(true);
   sessions.push({ id: "b", continues: session });
@@ -135,8 +134,6 @@ test("conversation: goes on, follows a switch of agents seen or missed, marks wh
   expect((await chat({ id: n.id }, ctx)).session).toBe("b");
   sessions.push({ id: "c", continues: "b" });
   expect((await chat({ id: n.id }, ctx)).session).toBe("c");
-  const d = await derive({ id: n.id, note: "换角度" }, ctx);
-  expect(get({ id: d.id }, ctx).body).toContain(`(${n.id}.md)`);
 });
 
 test("hiding a page's files and showing them again finds the same folder", () => {

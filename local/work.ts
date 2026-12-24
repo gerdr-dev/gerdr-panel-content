@@ -1,9 +1,9 @@
-// Pages and AI: a collection's box (what is put in it becomes a page under it), handing a page to AI, its conversation
+// Pages and AI: a collection's box (what is put in it becomes a page under it), a page's conversation
 // and its folder. Any page with `folder` has these; which pages do, and what AI is asked, are the pages' settings
 // (_pages.ts), not this code's.
 
 import { migrate } from "./_migrate";
-import { all, collectionOf, mustRead, type NoteMeta, type Preset } from "./_pages";
+import { all, collectionOf, mustRead, type NoteMeta } from "./_pages";
 import { changeRun, ensureFolder, ensureRoot, keyOf, linkSession, loadRuns, updateRuns } from "./_runs";
 import { get as note, save } from "./notes";
 
@@ -104,45 +104,18 @@ export async function intake(input: { text?: string; files?: File[]; from?: From
   return { summary: `建了一页「${r.title}」（${r.id}${home ? `，在「${home.title}」下面` : ""}）${r.session ? "，交给 AI 在做" : ""}${r.error ? `。${r.error}` : ""}`, ...r };
 }
 
-const firstMessage = (n: NoteMeta, dir: string, ask: string, source?: { title: string; id: string; path: string; dir: string }) =>
+const firstMessage = (n: NoteMeta, dir: string, ask: string) =>
   [
     ask.trim(),
     "",
     "---",
     `这一页：「${n.title}」（编号 ${n.id}），文件夹 ${dir}。先用 note_read 读这页的正文，再看文件夹里已有的东西；做出来的文件都放进这个文件夹。`,
-    ...(source ? [`它是照「${source.title}」（编号 ${source.id}）另写的：先看那页和它的文件夹 ${source.dir}，原来的不动。`] : []),
   ].join("\n");
 
-/**
- * 交给 AI: { id, note, fresh?, agent? } → { session }. The page's conversation goes on when it has one (the person keeps
- * talking to the agent that made it), unless `fresh`.
- */
-export async function handoff(input: { id: string; note: string; fresh?: boolean; agent?: string }, ctx: Ctx) {
-  if (!input.note?.trim()) throw new Error("写一句要 AI 做什么");
-  const n = note(input, ctx);
-  const now = input.fresh ? "" : current(ctx, n.id);
-  if (now) {
-    await ctx.sessions.send(now, input.note.trim(), { show: true });
-    return { session: now };
-  }
-  const dir = await folder(ctx, n);
-  return { session: await open(ctx, n, firstMessage(n, dir, input.note), input.agent ?? collectionOf(ctx, n.id)?.input.agent) };
-}
-
-/** "另写一篇": a page beside this one, made from it: { id, note } → { id, session } */
-export async function derive(input: { id: string; note: string; agent?: string }, ctx: Ctx) {
-  if (!input.note?.trim()) throw new Error("写一句这一篇要怎么写");
-  const src = note(input, ctx);
-  const n = save({ title: `${src.title}（另一篇）`, parent: src.parent, after: src.id, folder: true, body: `照[${src.title}](${src.id}.md)另写一篇。\n\n${input.note.trim()}\n` }, ctx);
-  const ask = `${input.note.trim()}\n\n写完后给这页起个合适的标题。`;
-  const message = firstMessage(n, await folder(ctx, n), ask, { title: src.title, id: src.id, path: src.path, dir: await folder(ctx, src) });
-  return { id: n.id, session: await open(ctx, n, message, input.agent ?? collectionOf(ctx, n.id)?.input.agent) };
-}
-
-/** The page's conversation, opened with nothing said when it has none: { id } → { session } */
+/** The page's conversation, opened with nothing said when it has none, with its collection's agent: { id } → { session } */
 export async function chat(input: { id: string }, ctx: Ctx) {
   const n = note(input, ctx);
-  return { session: current(ctx, n.id) || (await open(ctx, n)) };
+  return { session: current(ctx, n.id) || (await open(ctx, n, undefined, collectionOf(ctx, n.id)?.input.agent)) };
 }
 
 /**
@@ -189,23 +162,6 @@ export function seen(input: { id: string }, ctx: Ctx) {
 /** Shows its folder in Finder. { id } */
 export async function reveal(input: { id: string }, ctx: Ctx) {
   await ctx.exec("open", [await folder(ctx, note(input, ctx))]);
-}
-
-/** The requests kept for pages in this one's collection: { id } → { presets, home? }; `home`: the page they're kept on. */
-export function presets(input: { id: string }, ctx: Ctx) {
-  const home = collectionOf(ctx, input.id);
-  return { presets: home?.input.presets ?? [], home: home?.id };
-}
-
-/** Saves them all: { id, presets } */
-export function savePresets(input: { id: string; presets: Preset[] }, ctx: Ctx) {
-  const home = collectionOf(ctx, input.id);
-  if (!home) throw new Error("这页不在带输入框的页面下面，没有地方存预设");
-  const list = (input.presets ?? [])
-    .filter((p) => p.label?.trim() && p.note?.trim())
-    .map((p, i): Preset => ({ id: p.id || `p${Date.now().toString(36)}${i}`, label: p.label.trim(), note: p.note.trim(), mode: p.mode === "new" ? "new" : "here" }));
-  save({ id: home.id, input: { ...home.input, presets: list } }, ctx);
-  return { presets: list, home: home.id };
 }
 
 /** The agents a collection's pages can go to. */

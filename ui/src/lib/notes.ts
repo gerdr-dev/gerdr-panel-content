@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRun } from "./data";
 
-export type Preset = { id: string; label: string; note: string; mode: "here" | "new" };
 /** A page's box (local/_pages.ts says what each is). */
 export type InputSettings = {
   button?: string;
@@ -13,7 +12,6 @@ export type InputSettings = {
   statuses?: string[];
   showStatus?: boolean;
   intake?: boolean;
-  presets?: Preset[];
 };
 
 export type NoteMeta = {

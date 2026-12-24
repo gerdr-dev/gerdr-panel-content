@@ -19,7 +19,7 @@ export function Settings({ cur, onChange, onClose }: { cur: NoteMeta; onChange: 
   return (
     <Dialog title="页面设置" onClose={onClose} wide>
       <div className="-mx-1 max-h-[70vh] space-y-5 overflow-y-auto px-1">
-        <Switch label="文件和对话" hint="这页有自己的文件夹，可以交给 AI、接着聊。关掉只是不显示，文件还在。" on={!!cur.folder} onChange={(on) => onChange({ folder: on }, true)} />
+        <Switch label="文件和对话" hint="页面上显示它的文件夹和「对话」按钮。关掉只是不显示，文件还在。" on={!!cur.folder} onChange={(on) => onChange({ folder: on }, true)} />
         <Switch label="AI 必读" hint="AI 在这个面板里写或做东西之前，先读这页。下面的子页按需要读。" on={!!cur.read} onChange={(on) => onChange({ read: on }, true)} />
         <Switch
           label="输入框"

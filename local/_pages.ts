@@ -34,9 +34,6 @@ import { updateRuns } from "./_runs";
 
 export const DIR = "user/notes";
 
-/** A request kept for 交给 AI: `here` works on the page, `new` makes another page from it. */
-export type Preset = { id: string; label: string; note: string; mode: "here" | "new" };
-
 /** The box on a page: what is put in it becomes a page under it, with files and conversations. */
 export type InputSettings = {
   /** What the button says. */
@@ -52,7 +49,6 @@ export type InputSettings = {
   showStatus?: boolean;
   /** Work handed over from elsewhere (intakes/write.json) lands here. One page has it. */
   intake?: boolean;
-  presets?: Preset[];
 };
 
 export type NoteMeta = {

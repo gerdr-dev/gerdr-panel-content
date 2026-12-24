@@ -5,7 +5,7 @@ import { migrate } from "./_migrate";
 import { all, checkId, collectionOf, isUnder, mustRead, newId, parse, pathOf, readNote, serialize, sortSiblings, tree, type Note, type NoteMeta } from "./_pages";
 import { changeRun, dropFolder, keyOf, loadRuns } from "./_runs";
 
-export type { InputSettings, Note, NoteMeta, Preset } from "./_pages";
+export type { InputSettings, Note, NoteMeta } from "./_pages";
 
 /**
  * Every page's properties (no text), in tree order: parents before children, siblings by order. `path`: its file (what

@@ -1,12 +1,11 @@
-// What a page has beyond its text when its settings say so: its status, 交给 AI, its conversation and its folder under
+// What a page has beyond its text when its settings say so: its status, its conversation and its folder under
 // the properties; its files under the text. Which pages do is a setting (Settings.tsx), never what the page is called.
 
-import { useEffect, useRef, useState } from "react";
-import { FolderOpen, MessageSquare, Sparkles } from "lucide-react";
+import { useEffect, useRef } from "react";
+import { FolderOpen, MessageSquare } from "lucide-react";
 import clsx from "clsx";
 import { ArtifactsFolder, toast, useScreenContext, useSession } from "@gerdr/core";
 import { Button } from "../Button";
-import { Handoff } from "../Handoff";
 import { openChat, run } from "../../lib/gerdr";
 import { useRun } from "../../lib/data";
 import { canHostCode, showInCodeView } from "../../lib/code";
@@ -78,7 +77,6 @@ export function WorkBar({ n, work, statuses, onStatus }: { n: NoteMeta; work?: W
 }
 
 function Actions({ work }: { work: Work }) {
-  const [handoff, setHandoff] = useState(false);
   const session = useSession(work.session);
   const wide = useWide();
   const showChat = useShowChat();
@@ -98,11 +96,8 @@ function Actions({ work }: { work: Work }) {
   }, [wide, work.id]);
   return (
     <>
-      <Button onClick={() => setHandoff(true)}>
-        <Sparkles className="size-3.5" />
-        交给 AI
-      </Button>
-      <Button variant="ghost" onClick={talk} title="这一页的对话">
+      {/* First in the row (no statuses): its icon on the line the page's text starts on */}
+      <Button variant="ghost" className="first:-ml-3" onClick={talk} title="这一页的对话">
         <MessageSquare className={clsx("size-3.5", busy && "animate-pulse text-brand")} />
         对话
       </Button>
@@ -110,7 +105,6 @@ function Actions({ work }: { work: Work }) {
         <FolderOpen className="size-3.5" />
         文件夹
       </Button>
-      {handoff && <Handoff id={work.id} session={work.session} onClose={() => setHandoff(false)} onSent={showChat} />}
     </>
   );
 }
