@@ -425,7 +425,7 @@ function Props({ cur, onChange }: { cur: NoteMeta; onChange: (p: Patch, now?: bo
   );
 }
 
-// The page's subpages: a list, or the person's own view of them (its settings' 子页怎么显示, lib/views.ts), the list
+// The page's subpages: a list, or the person's own view of them (`view`, set by their agent, lib/views.ts), the list
 // standing in while the view loads or when it is broken
 function Children({
   id,

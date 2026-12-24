@@ -9,7 +9,7 @@ description: Make a new way to see pages in the 内容 panel — a tree chart, a
 
 ## 放在哪
 
-`<面板目录>/user/ui/views/<名字>.tsx`。名字就是用户在设置里看到的选项名，用用户的话起（`树状图.tsx`、`卡片.tsx`）。面板目录可以从 `note_read` 返回的 `path` 推出来：它是 `<面板目录>/user/notes/<id>.md`。
+`<面板目录>/user/ui/views/<名字>.tsx`。名字就是用户在总览右上角切换时看到的选项名，用用户的话起（`树状图.tsx`、`卡片.tsx`）。面板目录可以从 `note_read` 返回的 `path` 推出来：它是 `<面板目录>/user/notes/<id>.md`。
 
 写好后保存就生效，不用构建或重启。
 
@@ -42,7 +42,7 @@ export default function 树状图({ root }: ViewProps) {
 
 ## 让页面用上
 
-- 某一页：`note_write` 给那页设 `view: "views/<名字>.tsx"`（设回 `""` 就是列表）。用户也可以在页面设置的「子页怎么显示」里自己选。
+- 某一页：`note_write` 给那页设 `view: "views/<名字>.tsx"`（设回 `""` 就是列表）。页面设置里没有这一项，换样子、换回列表都由你来设。
 - 总览页的「目录」：用户在「目录」右边的下拉里选，每台设备各记各的。告诉用户去那里选就行。
 
 ## 写完自己看

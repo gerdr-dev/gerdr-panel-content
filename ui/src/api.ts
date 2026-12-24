@@ -1,6 +1,6 @@
 // What the person's own views are written against: files in this panel's user/ui/ (views/…), which their agent writes
 // when they ask for a way to see pages that the panel doesn't have (a tree chart, a grid, a board, filters). A page
-// picks one in its settings (子页怎么显示) and the overview can too; Gerdr compiles them with the panel (core
+// shows one when their agent sets it (`view`), and the overview can be switched to one; Gerdr compiles them with the panel (core
 // useUserFiles / UserView) and an update of the panel never touches them. So what is here stays as it is: add to it,
 // never rename or change what something already means, or the views people have stop working.
 //
