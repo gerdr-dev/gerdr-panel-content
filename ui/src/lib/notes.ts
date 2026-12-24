@@ -155,17 +155,6 @@ export async function copyNoteLink(id: string, load: (id: string) => Promise<{ t
   }
 }
 
-/**
- * What a dragged page carries: the same two as copyNoteLink, a link for another page's text and its file's path. Gerdr
- * puts the path in the composer of the conversation it is dropped on (application/x-gerdr-text).
- */
-export function dragNote(d: DataTransfer, n: NoteMeta) {
-  d.effectAllowed = "copyMove"; // moved in the tree, copied into a conversation
-  d.setData("text/html", `<a href="${n.id}.md">${escapeHtml(untitled(n))}</a>`);
-  d.setData("text/plain", n.path ?? n.title);
-  if (n.path) d.setData("application/x-gerdr-text", n.path);
-}
-
 /** A page's file path pasted as text (…/user/notes/n7.md, or n7.md): its id. */
 export function noteOfPath(text: string) {
   const m = /^\s*(?:.*[\\/]user[\\/]notes[\\/])?([a-z0-9-]+)\.md\s*$/i.exec(text);

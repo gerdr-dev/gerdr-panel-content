@@ -23,6 +23,18 @@ export function useOpenPanelPage() {
   return (path: string) => (open ? open(path) : nav(path));
 }
 
+/** A row that stands for a page, dragged: it opens split where it is dropped (core useDragPage). Null on an older Gerdr. */
+type DragPage = (
+  e: React.PointerEvent<HTMLElement>,
+  what: {
+    path: string;
+    title: string;
+    text?: string;
+    own?: { over: (el: Element | null, x: number, y: number) => boolean; drop: () => void; end: () => void };
+  },
+) => void;
+export const useDragPage = (c.useDragPage as (() => DragPage | null) | undefined) ?? (() => null);
+
 /** layout.tsx: how wide the page's own box is, when it isn't the whole screen (null: it is, the window decides). */
 const BoxWide = createContext<boolean | null>(null);
 export const BoxWideProvider = BoxWide.Provider;
