@@ -1,9 +1,10 @@
 // Dragging pages in the sidebar, 目录 and 子页面: onto the top or bottom edge of a row puts the page
 // before / after it, onto its middle puts it inside. One rule for all three lists.
+// Dropped on a conversation, the page's file path goes in its message box (lib/notes.ts dragNote).
 
 import { useState } from "react";
 import { run } from "../../lib/gerdr";
-import type { NoteMeta } from "../../lib/notes";
+import { dragNote, type NoteMeta } from "../../lib/notes";
 
 export type Drop = { id: string; where: "before" | "after" | "inside" };
 
@@ -40,8 +41,7 @@ export function useTreeDrag(kids: Map<string, NoteMeta[]>, byId: Map<string, Not
     draggable: true,
     onDragStart: (e: React.DragEvent) => {
       e.stopPropagation();
-      e.dataTransfer.effectAllowed = "move";
-      e.dataTransfer.setData("text/plain", n.title);
+      dragNote(e.dataTransfer, n);
       setDrag(n.id);
     },
     onDragEnd: () => (setDrag(null), setDrop(null)),

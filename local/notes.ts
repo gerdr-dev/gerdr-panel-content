@@ -7,10 +7,13 @@ import { changeRun, dropFolder, keyOf, loadRuns } from "./_runs";
 
 export type { InputSettings, Note, NoteMeta, Preset } from "./_pages";
 
-/** Every page's properties (no text), in tree order: parents before children, siblings by order. */
-export function list(_: unknown, ctx: Ctx): NoteMeta[] {
+/**
+ * Every page's properties (no text), in tree order: parents before children, siblings by order. `path`: its file (what
+ * a row dragged onto a conversation puts there).
+ */
+export function list(_: unknown, ctx: Ctx): (NoteMeta & { path: string })[] {
   migrate(ctx);
-  return tree(ctx);
+  return tree(ctx).map((m) => ({ ...m, path: `${ctx.fs.root}/${pathOf(m.id)}` }));
 }
 
 export type Template = NoteMeta & { body: string };

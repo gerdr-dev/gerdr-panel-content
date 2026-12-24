@@ -210,3 +210,20 @@ test("two calls taking over at once write the same", () => {
   list(null, a.ctx);
   expect(pages()).toEqual(once);
 });
+
+test("any page has a conversation, its files kept for it without the page showing them", async () => {
+  const { ctx, sessions, closed, dirs } = fixture();
+  const n = save({ title: "随手记" }, ctx);
+  const { session } = await chat({ id: n.id }, ctx);
+  expect((await chat({ id: n.id }, ctx)).session).toBe(session); // goes on, no second one
+  expect(sessions.length).toBe(1);
+  expect(get({ id: n.id }, ctx).folder).toBeUndefined();
+  (ctx as any).caller.session = session;
+  expect(instructions(null as never, ctx)).toContain(`「随手记」（${n.id}）`);
+  const read = await note_read({}, ctx);
+  expect(read.folder).toBe(sessions[0].artifactsDir);
+  expect(dirs.has(read.folder!)).toBe(true);
+  await remove({ id: n.id }, ctx);
+  expect(closed).toEqual([session]);
+  expect(runs(null, ctx)).toEqual({});
+});

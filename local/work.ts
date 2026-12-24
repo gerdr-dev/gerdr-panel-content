@@ -176,6 +176,8 @@ async function open(ctx: Ctx, n: NoteMeta, prompt?: string, agent?: string) {
     ...(agent ? { agent } : {}),
   });
   linkSession(ctx, n.id, s.id);
+  // A page that doesn't show its files has them all the same: turned on later they are there, deleted with it they go too
+  changeRun(ctx, n.id, (r) => void (r.folder ??= n.folder ?? n.id));
   return s.id;
 }
 

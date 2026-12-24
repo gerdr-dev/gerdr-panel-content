@@ -1,14 +1,15 @@
-// A page's menu (its ⋯ in the tree and on the page, a right click on a row or a link): a page under it, its link, a
-// copy, delete. Gerdr's own dropdown menu (@gerdr/chat/ui): its look, keyboard and open / close animation.
+// A page's menu (its ⋯ in the tree and on the page, a right click on a row or a link): its conversation, a page
+// under it, its link, a copy, delete. Gerdr's own dropdown menu (@gerdr/chat/ui): its look, keyboard and open / close animation.
 
 import { useState } from "react";
 import { createPortal } from "react-dom";
-import { Copy, Link2, Plus, Trash2 } from "lucide-react";
+import { Copy, Link2, MessageSquare, Plus, Trash2 } from "lucide-react";
 import { toast } from "@gerdr/core";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@gerdr/chat/ui/dropdown-menu";
 import { run } from "../../lib/gerdr";
 import { copyNoteLink, type Note } from "../../lib/notes";
 import { confirmDialog } from "../ask";
+import { useShowChat } from "./Work";
 
 /** How long a menu's or dialog's closing animation runs before whoever opened it unmounts it (Gerdr's: ~150ms). */
 export const LEAVE_MS = 160;
@@ -25,10 +26,13 @@ export function PageMenu({
   onRemoved,
   at,
   folder,
+  here,
 }: {
   id: string;
   /** The page has files: deleting it takes its folder too. */
   folder?: boolean;
+  /** The menu is the open page's own. */
+  here?: boolean;
   onClose: () => void;
   onOpen: (id: string) => void;
   onRemoved: () => void;
@@ -40,10 +44,17 @@ export function PageMenu({
     setOpen(false);
     setTimeout(onClose, LEAVE_MS);
   };
+  const showChat = useShowChat();
+  // Any page has one, whether or not it shows its files (the person, 2026-12-24: 在所有的内容上点击三个点就能唤起). The page
+  // opens first: the conversation goes beside the tab in front, and what is on screen is what the AI takes 「这篇」 to be.
+  const talk = async () => {
+    if (!here) onOpen(id);
+    showChat((await run<{ session: string }>("work.chat", { id })).session);
+  };
   const remove = async () => {
     const yes = await confirmDialog({
       title: "删掉这页？",
-      body: folder ? "这页带着一个文件夹：文件夹、下面的页面和它们的文件夹也一起删，都会进系统废纸篓。" : "它下面的页面和它们的文件夹也一起删，都会进系统废纸篓。",
+      body: folder ? "这页带着一个文件夹：文件夹、下面的页面和它们的文件夹也一起删，都会进系统废纸篓。" : "它的对话会关掉。它和下面的页面，连同 AI 给它们做的文件，都会进系统废纸篓。",
       danger: true,
     });
     if (!yes) return;
@@ -68,6 +79,10 @@ export function PageMenu({
         </DropdownMenuTrigger>
       )}
       <DropdownMenuContent align={at ? "start" : "end"} className="w-44" onClick={(e) => e.stopPropagation()} onCloseAutoFocus={(e) => e.preventDefault()}>
+        <DropdownMenuItem onSelect={() => void talk().catch((e) => toast.error(e.message))}>
+          <MessageSquare className="size-3.5" />
+          对话
+        </DropdownMenuItem>
         <DropdownMenuItem onSelect={async () => onOpen((await run<Note>("notes.save", { title: "", parent: id })).id)}>
           <Plus className="size-3.5" />
           新建子页面

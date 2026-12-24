@@ -2,7 +2,7 @@
 // pages: a work, a saved reference and a note differ only in their settings.
 
 import { collectionOf, tree, type InputSettings, type NoteMeta } from "./_pages";
-import { ensureFolder, linkSession, root } from "./_runs";
+import { ensureFolder, keyOf, linkSession, root } from "./_runs";
 import { get, list, save, search } from "./notes";
 import { pageOf } from "./work";
 
@@ -59,13 +59,16 @@ export function note_search(input: { q?: string; under?: string; status?: string
 }
 
 export async function note_read(input: { id?: string }, ctx: Ctx) {
-  const id = input.id ?? pageOf(ctx, ctx.caller.session)?.id;
+  const mine = pageOf(ctx, ctx.caller.session)?.id;
+  const id = input.id ?? mine;
   if (!id) throw new Error("这段对话不是为某一页开的：传 id（note_search 里找）");
   const n = get({ id }, ctx);
   const children = list(null, ctx)
     .filter((m) => m.parent === n.id)
     .map((m) => ({ id: m.id, title: m.title, status: m.status, description: m.description }));
-  return { ...n, folder: n.folder ? await ensureFolder(ctx, n.folder) : undefined, statuses: collectionOf(ctx, id)?.input.statuses, children };
+  // Its own page has a folder even when the page doesn't show it: the conversation is told to put files there
+  const key = n.folder ?? (n.id === mine ? keyOf(ctx, n.id) : undefined);
+  return { ...n, folder: key ? await ensureFolder(ctx, key) : undefined, statuses: collectionOf(ctx, id)?.input.statuses, children };
 }
 
 type Write = Omit<Parameters<typeof save>[0], "order" | "by" | "after"> & { input?: InputSettings };

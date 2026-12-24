@@ -31,6 +31,15 @@ export function useWork(id?: string) {
   return id && data?.id === id ? data : undefined;
 }
 
+/** The page is open: what its conversation did since is seen. Every page, as any can have a conversation (PageMenu). */
+export function useSeen(id: string) {
+  const { data } = useRun<Record<string, { fresh?: boolean }>>("work.list");
+  const fresh = !!data?.[id]?.fresh;
+  useEffect(() => {
+    if (fresh) void run("work.seen", { id });
+  }, [id, fresh]);
+}
+
 /** Tells the conversation beside it which page is open. */
 export function OnScreen({ n, work }: { n: NoteMeta; work?: Work }) {
   useScreenContext({
@@ -74,9 +83,6 @@ function Actions({ work }: { work: Work }) {
   const wide = useWide();
   const showChat = useShowChat();
   const busy = session?.status === "running" || session?.status === "waiting";
-  useEffect(() => {
-    if (work.fresh) void run("work.seen", { id: work.id });
-  }, [work.id, work.fresh]);
   const talk = () =>
     run<{ session: string }>("work.chat", { id: work.id }).then(
       (r) => showChat(r.session),

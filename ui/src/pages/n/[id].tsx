@@ -21,7 +21,7 @@ import { Combo } from "../../components/notes/Combo";
 import { Box } from "../../components/notes/Box";
 import { Settings } from "../../components/notes/Settings";
 import { UserView } from "../../lib/views";
-import { OnScreen, useWork, WorkBar, WorkFiles } from "../../components/notes/Work";
+import { OnScreen, useSeen, useWork, WorkBar, WorkFiles } from "../../components/notes/Work";
 
 const EMOJI = "📝 📒 📕 📗 📘 📙 📄 📌 📎 💡 🧠 🎯 🚀 🔥 ⭐ ✅ 🧩 🛠️ ⚙️ 🎨 🎬 🎮 🎵 📷 📈 📊 💬 ✍️ 🗂️ 🗒️ 🧪 🌱 🌍 🏠 💼 🧭 🔍 ❤️ 😀 🤖 🦊 🐱 🍀 ☕ 🌙 ⚡ 🔖 🏷️".split(" ");
 
@@ -56,6 +56,7 @@ function NoteBody({ id }: { id: string }) {
   const [meta, setMeta] = useState<Patch>({});
 
   useEffect(() => markOpened(id), [id]);
+  useSeen(id);
 
   useLayoutEffect(() => {
     if (!note || Object.keys(pending.current).length) return;
@@ -208,7 +209,7 @@ function TopBar({ trail, cur, state, onChange, onOpen, onHome, onRemoved }: { tr
         <button onClick={() => setMenu((m) => !m)} className="flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent">
           <MoreHorizontal className="size-4" />
         </button>
-        {menu && <PageMenu id={cur.id} folder={!!cur.folder} onClose={() => setMenu(false)} onOpen={onOpen} onRemoved={onRemoved} />}
+        {menu && <PageMenu here id={cur.id} folder={!!cur.folder} onClose={() => setMenu(false)} onOpen={onOpen} onRemoved={onRemoved} />}
       </div>
     </div>
   );
