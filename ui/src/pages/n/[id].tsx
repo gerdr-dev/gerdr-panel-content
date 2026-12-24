@@ -179,11 +179,13 @@ function TopBar({ trail, cur, state, onChange, onOpen, onHome, onRemoved }: { tr
   const upName = up ? untitled(up) : "内容";
   return (
     <div className="@container/bar shrink-0">
-    <div className="flex h-10 items-center gap-1 px-3 text-[13px]">
+    {/* Narrow, it is a conversation's bar on a phone (Gerdr's PaneBar, PhonePath): its line, size, colour and edges, the
+        ‹ under ☰ and the ⋯ under + */}
+    <div className="flex h-8 items-center gap-1 border-b pr-2.5 pl-4 text-[12px] @xl/bar:h-10 @xl/bar:border-b-0 @xl/bar:px-3 @xl/bar:text-[13px]">
       {/* A phone, a narrow split: the whole path squeezed in left no name readable, so only the page
           above, a click away. Not this one's: Gerdr's bar right over it says that, without a ‹ (ui.json ownBack) */}
       <div className="flex min-w-0 flex-1 @xl/bar:hidden">
-        <button onClick={() => (up ? onOpen(up.id) : onHome())} title={`回到 ${upName}`} className="flex h-8 min-w-0 items-center gap-1 rounded-md pr-2 pl-0.5 text-muted-foreground hover:bg-accent hover:text-foreground">
+        <button onClick={() => (up ? onOpen(up.id) : onHome())} title={`回到 ${upName}`} className="flex h-7 min-w-0 items-center gap-2 rounded-md pr-2 hover:bg-accent">
           <ChevronLeft className="size-4 shrink-0" />
           {up?.icon && <span className="shrink-0">{up.icon}</span>}
           <span className="truncate">{upName}</span>
@@ -213,12 +215,12 @@ function TopBar({ trail, cur, state, onChange, onOpen, onHome, onRemoved }: { tr
       <span className="w-[7em] shrink-0 text-right text-[11px] whitespace-nowrap text-muted-foreground">
         {state === "saved" ? `${ago(cur.updated)}改过` : state === "saving" ? "保存中…" : "未保存"}
       </span>
-      <button onClick={() => setSettings(true)} title="页面设置" aria-label="页面设置" className="flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent">
+      <button onClick={() => setSettings(true)} title="页面设置" aria-label="页面设置" className="flex size-7 items-center justify-center rounded-md hover:bg-accent @xl/bar:text-muted-foreground">
         <Settings2 className="size-4" />
       </button>
       {settings && <Settings cur={cur} onChange={onChange} onClose={() => setSettings(false)} />}
       <div className="relative">
-        <button onClick={() => setMenu((m) => !m)} className="flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent">
+        <button onClick={() => setMenu((m) => !m)} className="flex size-7 items-center justify-center rounded-md hover:bg-accent @xl/bar:text-muted-foreground">
           <MoreHorizontal className="size-4" />
         </button>
         {menu && <PageMenu here id={cur.id} folder={!!cur.folder} onClose={() => setMenu(false)} onOpen={onOpen} onRemoved={onRemoved} />}
