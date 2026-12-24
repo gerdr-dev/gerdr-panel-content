@@ -26,7 +26,7 @@ export function migrate(ctx: Ctx) {
   const pageFor = (key: "content" | "favorite", x: Old, home: () => Page) => {
     let p = pages.find((y) => y.meta[key] === x.id || y.meta.folder === x.id);
     if (!p) {
-      p = { meta: { id: x.id, title: x.title, parent: home().meta.id, by: "me", created: x.createdAt ?? Date.now(), updated: x.createdAt ?? Date.now() }, body: "" };
+      p = { meta: { id: x.id, title: x.title, parent: home().meta.id, created: x.createdAt ?? Date.now(), updated: x.createdAt ?? Date.now() }, body: "" };
       pages.push(p);
     }
     const { session, sessions, fresh } = x;
@@ -40,7 +40,7 @@ export function migrate(ctx: Ctx) {
     const t = template_(ctx, template);
     let p = pages.find((y) => !y.meta.parent && y.meta.title === t.meta.title) ?? pages.find((y) => y.meta.id === id);
     if (!p) {
-      p = { meta: { ...t.meta, id, order: pages.length, by: "me", created: Date.now(), updated: Date.now() }, body: t.body };
+      p = { meta: { ...t.meta, id, order: pages.length, created: Date.now(), updated: Date.now() }, body: t.body };
       pages.push(p);
     }
     p.meta.input ??= t.meta.input;

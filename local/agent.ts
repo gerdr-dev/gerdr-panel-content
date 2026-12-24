@@ -71,10 +71,10 @@ export async function note_read(input: { id?: string }, ctx: Ctx) {
   return { ...n, folder: key ? await ensureFolder(ctx, key) : undefined, statuses: collectionOf(ctx, id)?.input.statuses, children };
 }
 
-type Write = Omit<Parameters<typeof save>[0], "order" | "by" | "after"> & { input?: InputSettings };
+type Write = Omit<Parameters<typeof save>[0], "order" | "after"> & { input?: InputSettings };
 
 export async function note_write(input: Write, ctx: Ctx) {
-  const n = save({ ...input, ...(input.id ? {} : { by: "ai" as const }) }, ctx);
+  const n = save(input, ctx);
   // A page with files made in a conversation: that conversation is where the person goes on about it
   if (!input.id && n.folder && ctx.caller.session) linkSession(ctx, n.id, ctx.caller.session);
   const folder = n.folder ? await ensureFolder(ctx, n.folder) : undefined;

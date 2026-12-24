@@ -18,7 +18,6 @@
 //   read: true            AI reads it before working in this panel
 //   view: "views/树.tsx"   its subpages drawn by this file of the person's user/ui/ (none: a list); ui/src/api.ts
 //   input: {…}            a box on it makes pages under it (InputSettings)
-//   by: "me"              who wrote it: me / ai
 //   created: 1765700000000
 //   updated: 1765700000000
 //   ---
@@ -67,13 +66,12 @@ export type NoteMeta = {
   /** How its subpages are shown: a file of the person's user/ui/ (views/…); none: a list. */
   view?: string;
   input?: InputSettings;
-  by?: "me" | "ai";
   created: number;
   updated: number;
 };
 export type Note = NoteMeta & { body: string; etag: string; path: string };
 
-const KEYS = ["title", "icon", "parent", "order", "type", "tags", "description", "status", "url", "folder", "read", "view", "input", "by", "created", "updated"] as const;
+const KEYS = ["title", "icon", "parent", "order", "type", "tags", "description", "status", "url", "folder", "read", "view", "input", "created", "updated"] as const;
 
 export function parse(id: string, text: string): { meta: NoteMeta; body: string } {
   const meta: Record<string, unknown> = { id };
@@ -102,6 +100,7 @@ export function parse(id: string, text: string): { meta: NoteMeta; body: string 
       meta[k] = v;
     }
   }
+  delete meta.by; // 我写的 / AI 写的, no longer kept: gone from a page's file when it is next saved
   if (typeof meta.title !== "string") meta.title = "";
   if (meta.tags && !Array.isArray(meta.tags)) meta.tags = String(meta.tags).split(/[,，]/).map((s) => s.trim()).filter(Boolean);
   for (const k of ["created", "updated", "order"]) if (meta[k] != null) meta[k] = Number(meta[k]) || 0;

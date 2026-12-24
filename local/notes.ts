@@ -68,11 +68,11 @@ export function save(input: SaveInput, ctx: Ctx): Note {
   const id = old?.id ?? input.id ?? newId(ctx);
   const meta: NoteMeta = old
     ? { ...old }
-    : { id, title: "", created: now, updated: now, by: "me" };
+    : { id, title: "", created: now, updated: now };
   delete (meta as Partial<Note>).body;
   delete (meta as Partial<Note>).etag;
   delete (meta as Partial<Note>).path;
-  for (const k of ["title", "icon", "parent", "order", "type", "tags", "description", "status", "url", "read", "view", "input", "by"] as const) {
+  for (const k of ["title", "icon", "parent", "order", "type", "tags", "description", "status", "url", "read", "view", "input"] as const) {
     if (input[k] === undefined) continue;
     (meta as Record<string, unknown>)[k] = input[k] === null ? undefined : input[k];
   }

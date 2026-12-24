@@ -224,3 +224,11 @@ test("any page has a conversation, its files kept for it without the page showin
   expect(closed).toEqual([session]);
   expect(runs(null, ctx)).toEqual({});
 });
+
+test("who wrote a page isn't kept: an old file's `by` goes with its next save", () => {
+  const { ctx, files } = fixture({ "user/notes/n1.md": '---\ntitle: "旧页"\nby: "ai"\ncreated: 1\nupdated: 1\n---\n正文' });
+  expect("by" in get({ id: "n1" }, ctx)).toBe(false);
+  save({ id: "n1", title: "新名" }, ctx);
+  expect(files.get("user/notes/n1.md")).not.toContain("by:");
+  expect(files.get("user/notes/n1.md")).toContain("正文");
+});

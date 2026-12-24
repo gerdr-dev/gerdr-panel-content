@@ -5,7 +5,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router";
-import { ChevronRight, ExternalLink, NotebookPen, FileText, Link as LinkIcon, MoreHorizontal, Plus, Settings2, Smile, Tag, AlignLeft, Shapes, X } from "lucide-react";
+import { ChevronRight, CornerLeftUp, ExternalLink, NotebookPen, FileText, Link as LinkIcon, MoreHorizontal, Plus, Settings2, Smile, Tag, AlignLeft, Shapes, X } from "lucide-react";
 import clsx from "clsx";
 import { toast } from "@gerdr/core";
 import { run } from "../../lib/gerdr";
@@ -175,9 +175,20 @@ function NoteBody({ id }: { id: string }) {
 function TopBar({ trail, cur, state, onChange, onOpen, onHome, onRemoved }: { trail: NoteMeta[]; cur: NoteMeta; state: string; onChange: (p: Patch, now?: boolean) => void; onOpen: (id: string) => void; onHome: () => void; onRemoved: () => void }) {
   const [menu, setMenu] = useState(false);
   const [settings, setSettings] = useState(false);
+  const up = trail.at(-1);
+  const upTo = `回到上级：${up ? untitled(up) : "内容"}`;
   return (
-    <div className="flex h-10 shrink-0 items-center gap-1 px-3 text-[13px]">
-      <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-hidden">
+    <div className="@container/bar shrink-0">
+    <div className="flex h-10 items-center gap-1 px-3 text-[13px]">
+      {/* A phone, a narrow split: the whole path squeezed in left no name readable, so this page's and the way up only */}
+      <div className="flex min-w-0 flex-1 items-center gap-0.5 @xl/bar:hidden">
+        <button onClick={() => (up ? onOpen(up.id) : onHome())} title={upTo} aria-label={upTo} className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent">
+          <CornerLeftUp className="size-4" />
+        </button>
+        {cur.icon && <span className="shrink-0">{cur.icon}</span>}
+        <span className="min-w-0 truncate px-1">{untitled(cur)}</span>
+      </div>
+      <div className="hidden min-w-0 flex-1 items-center gap-0.5 overflow-hidden @xl/bar:flex">
         <button onClick={onHome} className="flex shrink-0 items-center gap-1 rounded-sm px-1.5 py-0.5 text-muted-foreground hover:bg-accent hover:text-foreground">
           <NotebookPen className="size-3.5" />
           内容
@@ -198,8 +209,8 @@ function TopBar({ trail, cur, state, onChange, onOpen, onHome, onRemoved }: { tr
         </span>
       </div>
       {/* Reserve the longest timestamp across all save states so typing never shifts the breadcrumb. */}
-      <span className={clsx("shrink-0 whitespace-nowrap text-right text-[11px] text-muted-foreground", cur.by === "ai" ? "w-[11.5em]" : "w-[7em]")}>
-        {state === "saved" ? `${cur.by === "ai" ? "AI 写的 · " : ""}${ago(cur.updated)}改过` : state === "saving" ? "保存中…" : "未保存"}
+      <span className="w-[7em] shrink-0 text-right text-[11px] whitespace-nowrap text-muted-foreground">
+        {state === "saved" ? `${ago(cur.updated)}改过` : state === "saving" ? "保存中…" : "未保存"}
       </span>
       <button onClick={() => setSettings(true)} title="页面设置" aria-label="页面设置" className="flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent">
         <Settings2 className="size-4" />
@@ -211,6 +222,7 @@ function TopBar({ trail, cur, state, onChange, onOpen, onHome, onRemoved }: { tr
         </button>
         {menu && <PageMenu here id={cur.id} folder={!!cur.folder} onClose={() => setMenu(false)} onOpen={onOpen} onRemoved={onRemoved} />}
       </div>
+    </div>
     </div>
   );
 }

@@ -33,7 +33,6 @@ export type NoteMeta = {
   /** How its subpages are shown: a file of the person's user/ui/ (views/…); none: a list. */
   view?: string;
   input?: InputSettings;
-  by?: "me" | "ai";
   created: number;
   updated: number;
   /** Its file, absolute (notes.list, notes.get). */
